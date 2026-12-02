@@ -155,6 +155,7 @@ class FormalInventoryTests(unittest.TestCase):
 
         formal = ROOT / 'formal'
         safe = declaration((formal / 'lifecycle.cfg').read_text().splitlines(), 'INVARIANTS')
+        self.assertIn('TypeOK', safe)
         for case, target in run_formal.CASES:
             with self.subTest(case=case):
                 lines = (formal / (case + '.cfg')).read_text().splitlines()

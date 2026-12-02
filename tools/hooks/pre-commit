@@ -54,7 +54,8 @@ FAILED=0
 if [ "$#" -ge 1 ]; then
 	check_commit_message "$1" || FAILED=1
 else
-	python3 "$ROOT/tools/check_tracked_paths.py" || FAILED=1
+	HOOKDIR="$(dirname "$0")" || exit 1
+	python3 "$HOOKDIR/superforecasting-check-tracked-paths.py" || FAILED=1
 fi
 
 if [ "$FAILED" -ne 0 ]; then

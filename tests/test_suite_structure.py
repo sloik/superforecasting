@@ -50,6 +50,8 @@ SCRIPT_NAMES = sorted(p.stem for p in SCRIPTS_DIR.glob("*.py"))
 
 HOOK_SOURCE = "tools/hooks/pre-commit"
 HOOK_NAMES = ("pre-commit", "commit-msg")  # one script, installed under two names
+CHECKER_SOURCE = "tools/check_tracked_paths.py"
+INSTALLED_CHECKER = "superforecasting-check-tracked-paths.py"
 _IGNORE_NOISE = frozenset({"__pycache__", ".DS_Store"})
 
 
@@ -111,6 +113,11 @@ def commit_guard_problems(repo_root: Path, hooks: Path) -> list:
             problems.append(f"{name} differs from {HOOK_SOURCE}")
         elif not os.access(installed, os.X_OK):
             problems.append(f"{name} is not executable")
+    checker = hooks / INSTALLED_CHECKER
+    if not checker.exists():
+        problems.append(f"{INSTALLED_CHECKER} is not installed")
+    elif checker.read_bytes() != (repo_root / CHECKER_SOURCE).read_bytes():
+        problems.append(f"{INSTALLED_CHECKER} differs from {CHECKER_SOURCE}")
     return problems
 
 
@@ -248,6 +255,7 @@ class CommitGuardConditionTests(unittest.TestCase):
         """A miniature repository: a hook source, an ignore file, a hooks dir."""
         (root / "tools" / "hooks").mkdir(parents=True)
         (root / HOOK_SOURCE).write_text("#!/bin/sh\nexit 0\n")
+        (root / CHECKER_SOURCE).write_text("raise SystemExit(0)\n")
         (root / ".gitignore").write_text(
             "# a comment\nlocal-tooling/\nnotes.md\n\n*.pyc\n__pycache__/\n")
         if tooling:
@@ -265,6 +273,7 @@ class CommitGuardConditionTests(unittest.TestCase):
             installed = hooks / name
             installed.write_text(body)
             installed.chmod(0o755)
+        (hooks / INSTALLED_CHECKER).write_text((root / CHECKER_SOURCE).read_text())
 
     def test_a_clone_without_local_tooling_never_fails(self) -> None:
         """The reader's clone and the CI checkout: nothing on disk to leak."""
@@ -278,8 +287,8 @@ class CommitGuardConditionTests(unittest.TestCase):
             root = Path(td)
             hooks = self._checkout(root, tooling=True)
             problems = commit_guard_problems(root, hooks)
-            self.assertEqual(len(problems), len(HOOK_NAMES), problems)
-            for name in HOOK_NAMES:
+            self.assertEqual(len(problems), len(HOOK_NAMES) + 1, problems)
+            for name in (*HOOK_NAMES, INSTALLED_CHECKER):
                 self.assertIn(f"{name} is not installed", problems)
 
     def test_a_modified_hook_is_caught_not_only_a_missing_one(self) -> None:
@@ -307,6 +316,15 @@ class CommitGuardConditionTests(unittest.TestCase):
             self._install(root, hooks)
             (hooks / "pre-commit").chmod(0o644)
             self.assertEqual(commit_guard_problems(root, hooks), ["pre-commit is not executable"])
+
+    def test_a_stale_index_checker_is_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            hooks = self._checkout(root, tooling=True)
+            self._install(root, hooks)
+            (hooks / INSTALLED_CHECKER).write_text("stale checker\n")
+            self.assertEqual(commit_guard_problems(root, hooks),
+                             [f"{INSTALLED_CHECKER} differs from {CHECKER_SOURCE}"])
 
     def test_a_directory_that_is_not_a_checkout_is_not_a_failure(self) -> None:
         """Local tooling present, but nothing here can commit — so nothing to report."""

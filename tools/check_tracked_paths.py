@@ -7,7 +7,10 @@ import sys
 
 def main():
     try:
-        paths = subprocess.check_output(["git", "ls-files", "--cached", "-z"]).split(b"\0")
+        root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"]).rsplit(b"\n", 1)[0]
+        paths = subprocess.check_output(
+            ["git", "-C", os.fsdecode(root), "ls-files", "--cached", "-z"]
+        ).split(b"\0")
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f"BLOCKED: could not read the Git index: {exc}", file=sys.stderr)
         return 1

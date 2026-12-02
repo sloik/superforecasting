@@ -17,6 +17,7 @@ from _ledger_guard import setUpModule, tearDownModule  # noqa: F401,E402
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HOOK_SOURCE = REPO_ROOT / "tools" / "hooks" / "pre-commit"
 INDEX_CHECK = Path("tools/check_tracked_paths.py")
+INSTALLER = REPO_ROOT / "tools" / "install-hooks.sh"
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -36,9 +37,10 @@ def _fixture_repo() -> tempfile.TemporaryDirectory[str]:
     _git(root, "config", "user.name", "Hook Test").check_returncode()
     (root / INDEX_CHECK).parent.mkdir()
     shutil.copy2(REPO_ROOT / INDEX_CHECK, root / INDEX_CHECK)
-    hooks = root / ".git" / "hooks"
-    shutil.copy2(HOOK_SOURCE, hooks / "pre-commit")
-    shutil.copy2(HOOK_SOURCE, hooks / "commit-msg")
+    source = root / "tools" / "hooks" / "pre-commit"
+    source.parent.mkdir()
+    shutil.copy2(HOOK_SOURCE, source)
+    subprocess.run([INSTALLER], cwd=root, check=True, capture_output=True, text=True)
     return fixture
 
 
@@ -84,17 +86,42 @@ class CommitGuardNightshiftTests(unittest.TestCase):
             self.assertEqual(checked.returncode, 1)
             self.assertIn("could not read the Git index", checked.stderr)
 
+    def test_index_check_covers_the_root_from_a_subdirectory(self) -> None:
+        with _fixture_repo() as fixture:
+            root = Path(fixture)
+            private = root / "data" / "synthetic.jsonl"
+            private.parent.mkdir()
+            private.write_text("{}\n")
+            _git(root, "add", str(private)).check_returncode()
+            checked = subprocess.run(
+                [sys.executable, root / INDEX_CHECK], cwd=root / "tools",
+                capture_output=True, text=True,
+            )
+            self.assertEqual(checked.returncode, 1)
+            self.assertIn("data/synthetic.jsonl", checked.stderr)
+
+    def test_shared_hook_works_in_an_older_linked_worktree(self) -> None:
+        with _fixture_repo() as fixture:
+            root = Path(fixture)
+            _git(root, "commit", "--allow-empty", "-m", "old revision").check_returncode()
+            old = root / "old-worktree"
+            _git(root, "worktree", "add", "--detach", str(old)).check_returncode()
+            self.assertFalse((old / INDEX_CHECK).exists())
+            _git(old, "commit", "--allow-empty", "-m", "old worktree commit").check_returncode()
+            (old / "TODO.md").write_text("synthetic private file\n")
+            _git(old, "add", "TODO.md").check_returncode()
+            result = _git(old, "commit", "-m", "old worktree refusal")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("private tooling paths", result.stderr)
+
     def test_installer_enables_existing_identical_hooks(self) -> None:
         with _fixture_repo() as fixture:
             root = Path(fixture)
-            installer = REPO_ROOT / "tools" / "install-hooks.sh"
             source = root / "tools" / "hooks" / "pre-commit"
-            source.parent.mkdir()
-            shutil.copy2(HOOK_SOURCE, source)
             targets = [root / ".git" / "hooks" / name for name in ("pre-commit", "commit-msg")]
             for path in targets:
                 path.chmod(0o644)
-            result = subprocess.run([installer], cwd=root, capture_output=True, text=True)
+            result = subprocess.run([INSTALLER], cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             for path in targets:
                 self.assertTrue(path.stat().st_mode & 0o100, path)
