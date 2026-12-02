@@ -254,6 +254,71 @@ class TimeWeightedTests(unittest.TestCase):
 
 
 class BrierCliTests(unittest.TestCase):
+    def test_baseline_skill_compares_only_matched_rows(self) -> None:
+        rows = [
+            {"id": 1, "prob": 0.75, "outcome": 1, "crowd_prob": 0.5},
+            {"id": 2, "prob": 0.0, "outcome": 1},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            log = Path(td) / "baseline.jsonl"
+            log.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(brier.main(["--log", str(log), "--baseline-field", "crowd_prob"]), 0)
+        output = buf.getvalue()
+        self.assertIn("0.5312", output)
+        self.assertIn("Brier Skill Score : 0.7500", output)
+        self.assertIn("compared 1 of 2 rows", output)
+
+    def test_cli_distinguishes_raw_and_binned_brier(self) -> None:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(brier.main(["--pairs", "0.2:0", "0.8:1", "--bins", "1"]), 0)
+        self.assertIn("Brier score      : 0.0400", buf.getvalue())
+        self.assertIn("Binned Brier (rel-res+unc) : 0.2500", buf.getvalue())
+        self.assertIn("observed frequency (retrospective)", buf.getvalue())
+
+    def test_calibration_flags_report_direction_of_yes_prediction(self) -> None:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(brier.main(["--pairs", "0.2:1", "0.8:0"]), 0)
+        output = buf.getvalue()
+        self.assertIn("0.20     1.00  <-- YES underpredicted", output)
+        self.assertIn("0.80     0.00  <-- YES overpredicted", output)
+
+    def test_forecaster_filter_covers_binary_and_ordered_scores(self) -> None:
+        with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(io.StringIO()):
+            log_args = ["--log", str(Path(td) / "mixed.jsonl")]
+            for forecaster, prob, dist, outcome in (
+                ("fox", "1", "0,1", "1"),
+                ("hedgehog", "1", "0,1", "0"),
+            ):
+                for values in (["--prob", prob], ["--bins", "low,high", "--dist", dist]):
+                    self.assertEqual(forecastlog.main(log_args + [
+                        "add", "--question", "fixture", "--forecaster", forecaster, *values,
+                    ]), 0)
+                first_id = 1 if forecaster == "fox" else 3
+                self.assertEqual(forecastlog.main(log_args + [
+                    "resolve", "--id", str(first_id), "--outcome", outcome,
+                ]), 0)
+                self.assertEqual(forecastlog.main(log_args + [
+                    "resolve", "--id", str(first_id + 1), "--outcome-bin",
+                    "high" if outcome == "1" else "low",
+                ]), 0)
+            for forecaster, score in (("fox", "0.0000"), ("hedgehog", "1.0000")):
+                with self.subTest(forecaster=forecaster), contextlib.redirect_stdout(io.StringIO()) as buf:
+                    self.assertEqual(brier.main(log_args + ["--forecaster", forecaster, "--time-weighted"]), 0)
+                self.assertIn("forecasts scored : 1", buf.getvalue())
+                self.assertIn(f"Brier score      : {score}", buf.getvalue())
+                self.assertIn(f"Time-weighted Brier: {score}", buf.getvalue())
+                self.assertIn("ordered distributions scored : 1", buf.getvalue())
+                self.assertIn(f"Mean RPS                    : {score}", buf.getvalue())
+
+    def test_forecaster_filter_rejects_unattributed_inline_pairs(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            brier.main(["--forecaster", "fox", "--pairs", "0.7:1"])
+        self.assertIn("--forecaster cannot be combined", err.getvalue())
+
     def test_brier_cli_outputs_skill_score(self) -> None:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
