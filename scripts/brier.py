@@ -67,6 +67,11 @@ def decompose(pairs: list[tuple[float, int]], nbins: int = 10):
     bins: dict[int, list[tuple[float, int]]] = {}
     for p, o in pairs:
         b = min(nbins - 1, int(p * nbins))
+        # Multiplication can round across an edge. Compare with the table boundaries.
+        if p < b / nbins:
+            b -= 1
+        elif b + 1 < nbins and p >= (b + 1) / nbins:
+            b += 1
         bins.setdefault(b, []).append((p, o))
     reliability = 0.0
     resolution = 0.0
@@ -230,7 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         for lo, hi, nk, pbar, okbar in table:
             flag = "  <-- YES overpredicted" if pbar - okbar > 0.15 else (
                    "  <-- YES underpredicted" if okbar - pbar > 0.15 else "")
-            print(f"  [{lo:.6g}, {hi:.6g}]  {nk:4d}   {pbar:5.2f}    {okbar:5.2f}{flag}")
+            close = "]" if hi == 1.0 else ")"
+            print(f"  [{lo:.6g}, {hi:.6g}{close}  {nk:4d}   {pbar:5.2f}    {okbar:5.2f}{flag}")
     if distribution_rows:
         mean_rps = sum(float(row["rps"]) for row in distribution_rows) / len(distribution_rows)
         print(f"ordered distributions scored : {len(distribution_rows)}")

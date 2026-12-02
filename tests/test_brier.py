@@ -131,6 +131,11 @@ class DecomposeTests(unittest.TestCase):
         _, _, _, _, table = brier.decompose(list(ORACLE.record), nbins=10)
         self.assertTrue(len(table) >= 1)
 
+    def test_numeric_roundoff_does_not_move_a_probability_across_a_bin_edge(self) -> None:
+        _, _, _, _, table = brier.decompose([(0.5799999999999998, 0), (0.58, 1)], nbins=50)
+        self.assertEqual([(lo, hi, count) for lo, hi, count, _, _ in table],
+                         [(0.56, 0.58, 1), (0.58, 0.6, 1)])
+
 
 class BaselineTests(unittest.TestCase):
     def test_baseline_skill_score_data(self) -> None:
@@ -285,6 +290,15 @@ class BrierCliTests(unittest.TestCase):
         output = buf.getvalue()
         self.assertIn("0.20     1.00  <-- YES underpredicted", output)
         self.assertIn("0.80     0.00  <-- YES overpredicted", output)
+
+    def test_calibration_bins_exclude_the_right_edge_except_at_one(self) -> None:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(brier.main(["--pairs", "0.09:0", "0.1:1", "1:1"]), 0)
+        output = buf.getvalue()
+        self.assertIn("[0, 0.1)     1    0.09", output)
+        self.assertIn("[0.1, 0.2)     1    0.10", output)
+        self.assertIn("[0.9, 1]     1    1.00", output)
 
     def test_forecaster_filter_covers_binary_and_ordered_scores(self) -> None:
         with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(io.StringIO()):

@@ -4,7 +4,7 @@ Use the [playbook](../SKILL.md) to choose operator, copilot or coach mode. Use t
 
 ## 1. Triage
 
-- [ ] Define the observable outcomes, observation cutoff, resolution source and expected resolution date.
+- [ ] Define the observable outcomes, observation cutoff, forecast lock, resolution source and expected resolution date.
 - [ ] Specify units, thresholds and inclusive boundaries. Define what voids the question or delays resolution.
 - [ ] Match effort to tractability and stakes. For a decision, identify the estimate that could change the choice.
 
@@ -39,7 +39,7 @@ Use the [playbook](../SKILL.md) to choose operator, copilot or coach mode. Use t
 ## 7. Plan updates
 
 - [ ] Record signals in each direction, their plausible impact and a review date or cadence.
-- [ ] Append binary revisions with `forecastlog.py update --id N --prob X --note "<evidence>"` when material evidence changes the estimate.
+- [ ] Append binary revisions with `forecastlog.py update --id N --prob X --note "<evidence>"` before the forecast lock and before the outcome becomes known.
 
 ## 8. Record and score
 

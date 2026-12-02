@@ -13,11 +13,12 @@ Convert each probability to odds, take the geometric mean, then convert back:
     o_pool = (o₁ · o₂ · … · oₙ)^(1/n)
     p_pool = o_pool / (1 + o_pool)
 
-Equivalently, take the inverse-logit of the mean log odds. For interior
-probabilities and fixed normalized weights, applying the same likelihood ratio
-to every forecast commutes with pooling. This property is called external
-Bayesianity. Compare with a simple probability mean when the forecasts differ
-sharply or include endpoints. The tool clips endpoints before taking logs.
+Equivalently, take the inverse-logit of the mean log odds. For the mathematical
+pool with fixed normalized weights, applying the same likelihood ratio to each
+forecast commutes with pooling. This property is called external Bayesianity.
+The tool clips inputs to `[1e-6, 1 - 1e-6]` before taking logs, so the identity
+applies when neither order activates clipping. Compare with a simple probability
+mean when forecasts differ sharply or include near-certain estimates.
 
 ### Optional extremizing
 
@@ -119,6 +120,10 @@ zero or out-of-order interval contributes zero duration. If a trajectory has no 
 usable timestamp, or has zero total duration, it degrades to that forecast's standard latest-
 probability Brier. This is additive and opt-in: default Brier output, including the `(p−o)²`
 convention and its 0.25 coin-flip score, remains unchanged.
+
+The ledger does not enforce a forecast lock. Stop revisions once forecasting closes or the
+outcome becomes known, whichever is earlier. The tool uses the recorded resolution timestamp
+as the final time-weighted boundary, which can differ from a tournament's scoring cutoff.
 
 ### Ordered-bin distributions: Ranked Probability Score (RPS)
 

@@ -5,7 +5,7 @@ Give every responder the same wording and information date. Collect their first 
 ## Question and resolution criteria
 
 - Exact question and YES/NO rules or ordered outcome bins, including the boundaries
-- Observation cutoff and time zone
+- Observation cutoff, forecast lock and time zone
 - Resolution source and expected resolution date
 - Rules for ambiguous evidence, missing data or withdrawals
 

@@ -9,6 +9,7 @@ Use these terms in questions, rationales, and score reports. CLI names and store
 | **Observation cutoff** | The last time at which a qualifying event can occur, or the end of the measurement window. Include the time zone when material. |
 | **Resolution source** | The authority or data used to apply the criteria. Specify fallback sources and precedence where needed. |
 | **Expected resolution date** | When the answer is expected to be knowable. The ledger uses `--resolve-by` for review scheduling. It may be later than the observation cutoff. |
+| **Forecast lock** | The deadline for issuing or revising an estimate. Stop revising when the outcome becomes known, even if the entry remains open. The ledger leaves enforcement of the lock to the forecaster. |
 | **Resolution (ledger)** | Recording an observed outcome under the original criteria. Open and superseded entries are excluded from scoring. |
 | **Void / superseded forecast** | A question whose rules no longer permit scoring or which has been withdrawn. `supersede` preserves the history and can reference a replacement ID. |
 | **Reference class** | A set of comparable past cases with a defined selection rule and comparable observation windows. |

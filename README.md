@@ -98,12 +98,13 @@ python3 aggregate.py --p 0.6 --date 2026-07-01 --p 0.7 --date 2026-07-12 --half-
 (
 example_dir=$(mktemp -d)
 export FORECAST_LOG="$example_dir/forecasts.jsonl"
-python3 forecastlog.py add --question "Will version 2 appear on the release page by 2026-12-31 UTC?" --prob 0.35 --resolve-by 2027-01-01 --forecaster demo --baseline-prob 0.30
+python3 forecastlog.py add --question "Will version 2 appear on the release page by 2026-12-31 UTC?" --prob 0.35 --resolve-by 2027-01-01 --forecaster demo
 python3 forecastlog.py update --id 1 --prob 0.45 --note "release candidate published"
 python3 forecastlog.py list --overdue
 python3 forecastlog.py list --due 14
 python3 forecastlog.py resolve --id 1 --outcome 0
-python3 brier.py --forecaster demo --baseline-field baseline_prob
+# Compare the final forecast with a constant benchmark fixed for the whole example
+python3 brier.py --forecaster demo --baseline-prob 0.30
 # Optional: also score how long each belief was held before resolution
 python3 brier.py --time-weighted
 

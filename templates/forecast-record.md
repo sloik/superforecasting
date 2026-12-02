@@ -5,7 +5,7 @@ Use the [glossary](../references/glossary.md) for question and scoring terms.
 ## 1. Triage
 
 - Exact question and YES/NO rules or ordered outcome bins
-- Observation cutoff and time zone
+- Observation cutoff, forecast lock and time zone
 - Resolution source and expected resolution date
 - Rules for delayed, missing or ambiguous evidence
 
