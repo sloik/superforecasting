@@ -44,6 +44,7 @@ class LifecycleConformanceTests(unittest.TestCase):
                         self.assertEqual(row['outcome'], wanted['outcome'])
                         self.assertEqual(row['brier'], (wanted['history'][-1] - wanted['outcome']) ** 2)
                     else:
+                        self.assertIsNone(row.get('outcome'))
                         self.assertNotIn('brier', row)
                 if depth == 4:
                     return
@@ -82,6 +83,7 @@ class LifecycleConformanceTests(unittest.TestCase):
                         self.assertEqual(event['id'], fid)
                         self.assertEqual(event['event'], 'forecast' if action == 'add' else action)
                         if action == 'resolve':
+                            self.assertEqual(event['outcome'], value)
                             self.assertEqual(event['prob'], expected[fid-1]['history'][-1])
                             self.assertEqual(event['brier'], (expected[fid-1]['history'][-1] - value) ** 2)
                         elif action in {'add', 'update'}:
@@ -97,6 +99,19 @@ class LifecycleConformanceTests(unittest.TestCase):
 class CorrespondenceControlTests(unittest.TestCase):
     def test_correspondence_detects_a_runtime_score_defect(self):
         with mock.patch.object(forecastlog, 'brier_score', lambda p, o: (0.5-o)**2):
+            with self.assertRaises(AssertionError):
+                LifecycleConformanceTests('test_all_two_id_four_event_binary_traces').test_all_two_id_four_event_binary_traces()
+
+    def test_correspondence_detects_the_wrong_outcome_even_with_a_matching_score(self):
+        append = forecastlog.append_jsonl
+
+        def append_with_wrong_outcome(path, event):
+            if event['event'] == 'resolve':
+                outcome = 1 - event['outcome']
+                event = dict(event, outcome=outcome, brier=(event['prob'] - outcome) ** 2)
+            return append(path, event)
+
+        with mock.patch.object(forecastlog, 'append_jsonl', side_effect=append_with_wrong_outcome):
             with self.assertRaises(AssertionError):
                 LifecycleConformanceTests('test_all_two_id_four_event_binary_traces').test_all_two_id_four_event_binary_traces()
 

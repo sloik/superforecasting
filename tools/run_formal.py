@@ -12,7 +12,8 @@ from pathlib import Path
 TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 ROOT = Path(__file__).resolve().parents[1]
 CASES = (("lifecycle", None), ("terminal", "TerminalImmutable"),
-         ("history", "HistoryComplete"), ("score", "LatestProbabilityScore"),
+         ("history", "HistoryComplete"), ("rewrite-history", "HistoryComplete"),
+         ("outcome", "OutcomeMatchesResolution"), ("score", "LatestProbabilityScore"),
          ("ids", "UniqueIds"), ("unscored", "OnlyResolvedScored"))
 
 
