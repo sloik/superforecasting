@@ -55,7 +55,9 @@ checks their nonzero return code and byte-for-byte unchanged temporary ledger.
 | `OnlyResolvedScored` | Open, absent and superseded forecasts have no score | `unscored.cfg` assigns superseded forecasts a score |
 | `UniqueIds` | Each creation allocates a distinct ID | `ids.cfg` reuses ID 1 |
 
-The safe model exhausts **2,029 states**. Each of the seven negative controls
+The safe model must report **2,029 distinct states** and zero remaining states.
+The Python suite checks that the registered campaign covers every checked-in configuration
+and that each negative control checks its named invariant. Each of the seven negative controls
 must exit with TLC's invariant-violation code and the exact intended invariant;
 a parse failure, wrong invariant, extra error, or successful mutant fails the
 campaign. No liveness or deadlock-freedom claim is made: reaching the configured
@@ -82,6 +84,8 @@ runner itself does not launch TLC. Queue admission must map its dedicated Unix
 principal to `sloik/superforecasting`, distinct from development submissions. Only maintained
 `main` pushes and manual dispatches on `main` are eligible. Pull request tests
 continue on GitHub-hosted machines.
+The host workflow allows 25 minutes for queue wait and execution. The queue retains its
+15-minute campaign execution limit.
 
 The VM has a separate service account, registration and writable workspace for
 this repo. Its service is `superforecasting-runner.service`; its application is

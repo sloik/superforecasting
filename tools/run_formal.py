@@ -11,6 +11,7 @@ from pathlib import Path
 
 TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 ROOT = Path(__file__).resolve().parents[1]
+SAFE_STATE_COUNT = 2029
 CASES = (("lifecycle", None), ("terminal", "TerminalImmutable"),
          ("history", "HistoryComplete"), ("rewrite-history", "HistoryComplete"),
          ("outcome", "OutcomeMatchesResolution"), ("score", "LatestProbabilityScore"),
@@ -21,9 +22,14 @@ def qualify(output, code, target=None):
     """Require native completion or exactly the intended semantic failure."""
     errors = re.findall(r"^Error: (.*)$", output, re.MULTILINE)
     if target is None:
+        counts = re.findall(
+            r"^[\d,]+ states generated, ([\d,]+) distinct states found, "
+            r"([\d,]+) states left on queue\.$", output, re.MULTILINE,
+        )
+        counts = [tuple(value.replace(",", "") for value in row) for row in counts]
         return (type(code) is int and code == 0 and not errors
                 and "Model checking completed. No error has been found." in output
-                and " distinct states found" in output)
+                and counts == [(str(SAFE_STATE_COUNT), "0")])
     return (type(code) is int and code == 12
             and errors == ["Invariant " + target + " is violated.",
                            "The behavior up to this point is:"]

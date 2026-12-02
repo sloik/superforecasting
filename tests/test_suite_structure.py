@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib
 import inspect
+import os
 import subprocess
 import sys
 import tempfile
@@ -108,6 +109,8 @@ def commit_guard_problems(repo_root: Path, hooks: Path) -> list:
             problems.append(f"{name} is not installed")
         elif installed.read_bytes() != source:
             problems.append(f"{name} differs from {HOOK_SOURCE}")
+        elif not os.access(installed, os.X_OK):
+            problems.append(f"{name} is not executable")
     return problems
 
 
@@ -122,7 +125,7 @@ class CoverageMappingTests(unittest.TestCase):
         self.assertEqual(missing, [], f"scripts with no test module: {missing}")
 
     def test_every_test_module_maps_to_a_script_or_is_structural(self) -> None:
-        structural = {"test_commit_guard_nightshift", "test_suite_structure"}
+        structural = {"test_commit_guard_nightshift", "test_repository_verification", "test_suite_structure"}
         orphans = [
             m for m in TEST_MODULES
             if m not in structural
@@ -259,7 +262,9 @@ class CommitGuardConditionTests(unittest.TestCase):
         if mutate:
             body += "# hand-edited\n"
         for name in HOOK_NAMES:
-            (hooks / name).write_text(body)
+            installed = hooks / name
+            installed.write_text(body)
+            installed.chmod(0o755)
 
     def test_a_clone_without_local_tooling_never_fails(self) -> None:
         """The reader's clone and the CI checkout: nothing on disk to leak."""
@@ -294,6 +299,14 @@ class CommitGuardConditionTests(unittest.TestCase):
             hooks = self._checkout(root, tooling=True)
             self._install(root, hooks)
             self.assertEqual(commit_guard_problems(root, hooks), [])
+
+    def test_a_nonexecutable_hook_is_caught(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            hooks = self._checkout(root, tooling=True)
+            self._install(root, hooks)
+            (hooks / "pre-commit").chmod(0o644)
+            self.assertEqual(commit_guard_problems(root, hooks), ["pre-commit is not executable"])
 
     def test_a_directory_that_is_not_a_checkout_is_not_a_failure(self) -> None:
         """Local tooling present, but nothing here can commit — so nothing to report."""

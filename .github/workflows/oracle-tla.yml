@@ -12,7 +12,8 @@ jobs:
   tla:
     if: github.repository == 'sloik/superforecasting' && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Linux, ARM64, oracle, superforecasting]
-    timeout-minutes: 10
+    # Allow for the queue's 15-minute execution budget plus queue wait.
+    timeout-minutes: 25
     steps:
       - name: Checkout maintained main revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -60,7 +60,15 @@ for name in pre-commit commit-msg; do
 			FAILED=1
 		fi
 	elif cmp -s "$SOURCE" "$target"; then
-		echo "$name already up to date"
+		if [ -x "$target" ]; then
+			echo "$name already up to date"
+		elif chmod +x "$target"; then
+			echo "enabled $name"
+			CHANGED=1
+		else
+			echo "failed to enable $name" >&2
+			FAILED=1
+		fi
 	elif [ "$FORCE" -eq 1 ]; then
 		if cp "$SOURCE" "$target" && chmod +x "$target"; then
 			echo "replaced $name (--force)"

@@ -183,6 +183,11 @@ text. Read the book for the original.
 If you clone this repo to work on it, run `tools/install-hooks.sh` **before your first commit** —
 git does not clone `.git/hooks`, so a fresh checkout has no commit guard until you install it.
 
+On pushes and pull requests, hosted CI checks the Git index for private paths and runs
+the Python 3.8–3.13 matrix. The suite also runs the quick start with a synthetic ledger,
+checks relative documentation links, and checks that every formal configuration is registered.
+The [Oracle campaign](formal/README.md#oracle-ci) runs on pushes to `main` and can be dispatched there.
+
 ## License
 MIT — see [LICENSE](LICENSE).
 

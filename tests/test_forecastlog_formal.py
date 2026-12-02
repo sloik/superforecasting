@@ -118,12 +118,16 @@ class CorrespondenceControlTests(unittest.TestCase):
 
 class FormalResultQualificationTests(unittest.TestCase):
     def test_only_complete_safe_results_qualify(self):
-        text = 'Model checking completed. No error has been found.\n2029 distinct states found\n'
+        summary = '2029 states generated, 2029 distinct states found, 0 states left on queue.\n'
+        text = 'Model checking completed. No error has been found.\n' + summary
         self.assertTrue(run_formal.qualify(text, 0))
         for code in (1, 12, False, 0.0):
             self.assertFalse(run_formal.qualify(text, code))
         self.assertFalse(run_formal.qualify(text + 'Error: tool failed\n', 0))
         self.assertFalse(run_formal.qualify('No error has been found.', 0))
+        self.assertFalse(run_formal.qualify(text.replace('2029 distinct', '1 distinct'), 0))
+        self.assertFalse(run_formal.qualify(text.replace('0 states left', '1 states left'), 0))
+        self.assertFalse(run_formal.qualify(text + summary, 0))
 
     def test_counterexample_requires_named_semantic_invariant(self):
         text = ('Error: Invariant HistoryComplete is violated.\n'
@@ -134,6 +138,35 @@ class FormalResultQualificationTests(unittest.TestCase):
         for code in (0, 1, False, 12.0):
             self.assertFalse(run_formal.qualify(text, code, 'HistoryComplete'))
         self.assertFalse(run_formal.qualify(text + 'Error: tool failed\n', 12, 'HistoryComplete'))
+
+
+class FormalInventoryTests(unittest.TestCase):
+    def test_native_campaign_covers_the_checked_in_configurations(self):
+        names = [name for name, _ in run_formal.CASES]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(set(names), {path.stem for path in (ROOT / 'formal').glob('*.cfg')})
+        self.assertEqual([name for name, target in run_formal.CASES if target is None], ['lifecycle'])
+
+    def test_configurations_share_the_python_trace_bound_and_target_correct_invariants(self):
+        def declaration(lines, name):
+            entries = [line.split()[1:] for line in lines if line.split()[:1] == [name]]
+            self.assertEqual(len(entries), 1, (name, lines))
+            return entries[0]
+
+        formal = ROOT / 'formal'
+        safe = declaration((formal / 'lifecycle.cfg').read_text().splitlines(), 'INVARIANTS')
+        for case, target in run_formal.CASES:
+            with self.subTest(case=case):
+                lines = (formal / (case + '.cfg')).read_text().splitlines()
+                self.assertEqual(declaration(lines, 'SPECIFICATION'), ['Spec'])
+                self.assertEqual(declaration(lines, 'MaxIds'), ['=', '2'])
+                self.assertEqual(declaration(lines, 'MaxEvents'), ['=', '4'])
+                self.assertEqual(declaration(lines, 'CHECK_DEADLOCK'), ['FALSE'])
+                mutant = case if target else 'none'
+                self.assertEqual(declaration(lines, 'Mutant'), ['=', f'"{mutant}"'])
+                if target:
+                    self.assertIn(target, safe)
+                    self.assertEqual(set(declaration(lines, 'INVARIANTS')), {'TypeOK', target})
 
 
 class OracleAdmissionTests(unittest.TestCase):
