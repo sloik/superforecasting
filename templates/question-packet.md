@@ -1,48 +1,31 @@
-# Question Packet — <short title>
+# Question packet — <short title>
 
-> Portable, harness-agnostic. Fill this out once, then hand the SAME packet to several
-> agents (Claude, Codex, Aider) or people. Collect each filled-in copy and pool
-> the probabilities with `scripts/aggregate.py`. Independent inputs are the point — don't
-> let responders see each other's answers first.
+Give every responder the same wording and information date. Collect their first estimates separately, before revealing other answers. Record overlaps in evidence when compiling with the [ensemble sheet](ensemble-compile.md). See the [glossary](../references/glossary.md).
 
-## 1. Question (exact wording)
-<one sentence, resolvable>
+## Question and resolution criteria
 
-## 2. Resolution criteria
-- **YES means:** <precise, observable condition>
-- **Judged by:** <source / authority / dataset>
-- **Resolution date:** <YYYY-MM-DD>
-- **Edge cases:** <cancellation, ambiguity, partial outcomes>
+- Exact question and YES/NO rules or ordered outcome bins, including the boundaries
+- Observation cutoff and time zone
+- Resolution source and expected resolution date
+- Rules for ambiguous evidence, missing data or withdrawals
 
-## 3. Background / known facts (shared context, cite sources)
-- <fact — source>
-- <fact — source>
+## Shared background
 
-## 4. What each responder should return
-Please work the pipeline (triage → Fermi-ize → base rate → adjust → weigh → number) and return:
+- Information date and time
+- Verified facts and primary sources
+- Material uncertainties in the evidence
 
-    RESPONDER:        <agent/model/person id>
-    BASE RATE:        <p, with the reference class you used>
-    KEY DRIVERS UP:   <factors + rough LRs>
-    KEY DRIVERS DOWN: <factors + rough LRs>
-    FINAL PROBABILITY: <single number 0-1>   (for range Qs: p5 / p50 / p95)
-    CONFIDENCE:       <low/med/high> and why
-    ONE-LINE RATIONALE: <...>
-    WHY RIGHT:        <1-3 bullets, fact-tied>
-    WHY WRONG:        <1-3 bullets, failable assumptions + direction>
-    RATIONALE QUALITY: <positive markers + any unresolved red flags>
-    WHAT WOULD CHANGE MY MIND: <signals + direction>
+## Response to collect
 
-## 5. Collected responses (paste each responder's block here)
-```
-RESPONDER: ...
-FINAL PROBABILITY: ...
-...
+```text
+FORECASTER ID: <person/model/ensemble>
+BASE RATE: <reference class, eligible count, YES count, or no comparable count>
+PRIOR: <chosen probability and reason>
+KEY DRIVERS: <arguments in both directions and sources or assumptions>
+FINAL PROBABILITY: <binary YES probability, or probability for each declared bin>
+WHY RIGHT: <evidence supporting the estimate>
+WHY WRONG: <concrete assumptions that could fail and in which direction>
+UPDATE TRIGGERS: <signals, direction and review cadence>
 ```
 
-## 6. Pooling
-    python3 scripts/aggregate.py <p1> <p2> <p3> ...        # geometric mean of odds
-    # add --extremize 1.5..2.5 ONLY if responders are many, diverse, and independent
-    # NOTE: an all-LLM panel is correlated by default (shared training data) — do not extremize it
-
-Pooled probability: __________   (investigate any spread > 0.4 before trusting it)
+Binary forecasts can be pooled with `python3 scripts/aggregate.py P1 P2 P3`. Compare the estimates and their assumptions before selecting the pool. For ordered distributions, align the bins before comparing the probability vectors. Report any quantiles separately.

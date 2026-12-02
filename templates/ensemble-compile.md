@@ -1,33 +1,20 @@
-# Ensemble Compile Sheet — <question title>
+# Ensemble compile sheet — <question title>
 
-Use after collecting independent responses to one question packet. Goal: a single pooled
-forecast **plus** an understanding of *why* the panel disagrees.
+Use after collecting separate responses to one [question packet](question-packet.md). See the [glossary](../references/glossary.md) for aggregation terms.
 
-## Responses
-| Responder (agent/person) | Base rate used | Final p | Confidence | Rationale quality | One-line rationale |
-|--------------------------|----------------|---------|------------|-------------------|--------------------|
-| claude                   |                |         |            |                   |                    |
-| codex                    |                |         |            |                   |                    |
-| agent-3                  |                |         |            |                   |                    |
-| aider                    |                |         |            |                   |                    |
-| (human)                  |                |         |            |                   |                    |
+| Forecaster ID | Prior and reference class | Forecast | Material evidence | Main uncertainty |
+| --- | --- | --- | --- | --- |
+| | | | | |
 
-## Pool
-    python3 scripts/aggregate.py <p1> <p2> <p3> <p4> ...
-    python3 scripts/aggregate.py --p <p1> --forecaster <id1> --p <p2> --forecaster <id2> --track-log "$FORECAST_LOG"
+## Pool and disagreement
 
-- Simple mean: <..>
-- **Geo-mean of odds (use this): <..>**
-- Extremized (only if diverse+independent, a=<..>): <..>
-- Disagreement (max−min): <..>
+- Confirm that every estimate uses the same outcome, observation cutoff and information date.
+- Compare the simple mean and geometric mean of odds for binary forecasts. Run `python3 scripts/aggregate.py P1 P2 P3` for the latter.
+- Compare rationales and note overlap in data, models and assumptions. Explain which differences matter for the outcome.
+- Record any weighting and its rationale. If using an extremizing factor, record the comparable held-out results that support the choice.
 
-## Disagreement analysis (the valuable part)
-- Where do the rationales diverge? <different reference class? different key driver? different reading of resolution criteria?>
-- Which rationales are weak despite confident probabilities? <rationale-quality red flags>
-- Is any responder using information the others lack? <if so, that's signal, not noise>
-- Are responders correlated (shared training/priors)? <if yes → do NOT extremize>
+## Forecast record
 
-## Decision
-- **Pooled forecast to record:** <p>
-- Adjustments after disagreement analysis: <if any, and why>
-- Log it: `forecastlog.py add ...`
+- Pooled estimate, forecaster ID, method and forecast timestamp
+- **Why right** and **Why wrong**
+- Update triggers and review date

@@ -5,12 +5,10 @@
 > *Superforecasting: The Art and Science of Prediction* (Tetlock & Gardner, 2015). For the
 > original wording and the reasoning behind each one, read the book.
 
-These are behaviours **experimentally shown** to raise forecasting accuracy in the Good
-Judgment Project. Guidelines, not laws (see the meta-commandment).
+These are guidelines. The [method audit](method-evidence.md) covers the related tournament experiments.
 
 1. **Triage.** Focus effort where it pays. Skip questions that are trivially easy
-   (*clocklike* — a rule of thumb suffices) or effectively impossible (*cloudlike* — even
-   good models can't beat chance). Work the Goldilocks zone in between.
+   (*clocklike* — a rule of thumb suffices) or highly uncertain (*cloudlike*). Spend more effort where it can improve the estimate or the decision.
 
 2. **Break seemingly intractable problems into tractable sub-problems (Fermi-ize).**
    Decompose. Flush ignorance into the open. Separate the knowable from the unknowable and
@@ -22,7 +20,7 @@ Judgment Project. Guidelines, not laws (see the meta-commandment).
    for a comparison class, even for "unique" events, is the habit that separates the best.
 
 4. **Strike the right balance between under- and over-reacting to evidence.**
-   Update often but in small, proportionate steps. Tease signal from noisy news; resist both
+   Update as evidence warrants, with a magnitude proportionate to its diagnostic value. Tease signal from noisy news; resist both
    anchoring (under-reaction) and chasing headlines (over-reaction). Belief updating is to
    forecasting what flossing is to dental hygiene.
 
@@ -32,19 +30,18 @@ Judgment Project. Guidelines, not laws (see the meta-commandment).
 
 6. **Strive to distinguish as many degrees of doubt as the problem permits, but no more.**
    Use fine-grained probabilities (0.63, not "likely") when warranted; avoid false precision
-   when it isn't. Rounding a superforecaster's probabilities coarsens them and degrades accuracy.
+   when it isn't.
 
 7. **Strike the right balance between under- and over-confidence, prudence and decisiveness.**
    Long-run accuracy needs both good **calibration** (your 70%s happen ~70% of the time) and
-   good **resolution** (you dare to move away from 50%).
+   good **resolution** (groups assigned different probabilities have different observed frequencies).
 
 8. **Look for the errors behind your mistakes but beware of rearview-mirror hindsight biases.**
    Do honest post-mortems. Don't rewrite history so you were "almost right"; don't over-learn
    from a single outcome that luck could explain.
 
 9. **Bring out the best in others and let others bring out the best in you.**
-   Precision questioning, constructive confrontation, sharing rationales. Teams of
-   superforecasters beat individuals — aggregate diverse, independent views.
+   Ask precise questions, share rationales and challenge them constructively. Investigate disagreement and shared evidence when pooling estimates.
 
 10. **Master the error-balancing bicycle.**
     Skill comes from *doing* with prompt, accurate feedback — deliberate practice — not from
