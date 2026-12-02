@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Bayesian belief updating in odds form.
 
-The superforecaster's core move: start from a base rate (prior), then update
-in small steps as evidence arrives.  Working in ODDS makes updates multiplicative
-and order-independent:
+Start from a prior and update in odds as evidence arrives:
 
     posterior_odds = prior_odds * LR_1 * LR_2 * ... * LR_n
 
-where each likelihood ratio  LR = P(evidence | hypothesis) / P(evidence | not hypothesis).
+Calculate each likelihood ratio given the earlier evidence under both outcomes.
+Use unconditional ratios for several signals only when conditionally independent.
+Repeated reports of the same signal should generally receive a single update.
 LR > 1 pushes the probability up, LR < 1 pushes it down, LR = 1 is uninformative.
 
 Examples
@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prior", type=float, required=True,
                     help="prior probability (0-1), typically your base rate")
     ap.add_argument("--lr", type=float, action="append", default=[],
-                    help="a likelihood ratio; repeat for multiple pieces of evidence")
+                    help="a likelihood ratio; use conditional ratios for dependent evidence")
     ap.add_argument("--pe-h", type=float, action="append", default=[],
                     help="P(evidence|hypothesis); pair with --pe-nh")
     ap.add_argument("--pe-nh", type=float, action="append", default=[],

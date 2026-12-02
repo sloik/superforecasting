@@ -2,17 +2,12 @@
 
 [![tests](https://github.com/sloik/superforecasting/actions/workflows/tests.yml/badge.svg)](https://github.com/sloik/superforecasting/actions/workflows/tests.yml)
 
-> Ask any agent "how likely is X?" and get a calibrated, tool-verified, Brier-scored answer —
-> from one Markdown playbook and six dependency-free Python scripts.
+Use this playbook and six dependency-free Python scripts to frame testable forecasts,
+verify evidence and measure calibration after outcomes are known. Any agent that can
+read Markdown and run `python3` can use the skill.
 
-An "automated" way to answer forecasting and consequential-decision questions the way
-Philip Tetlock's **superforecasters** do. It is a **skill** (a Markdown playbook + a set of
-stdlib-only Python tools) designed to run identically across Claude, Codex, Aider,
-or any agent that can read Markdown and shell out to `python3`.
-
-Built for a Good Judgment-style project: discussion-driven reasoning, tool-verified claims,
-real statistics, an **ensemble** mode (run the same question through several agents and pool
-the answers), and a **calibration log** so you get measurably better over time.
+Start with the [playbook](SKILL.md), look up terms in the [glossary](references/glossary.md),
+and see [the method audit](references/method-evidence.md) for the evidence and its limits.
 
 ## What's inside
 
@@ -21,6 +16,8 @@ Superforecasting/
 ├── SKILL.md                     ← the playbook (start here; every harness loads this)
 ├── references/
 │   ├── ten-commandments.md      Tetlock's 10 commandments, expanded
+│   ├── glossary.md              forecasting and scoring terms
+│   ├── method-evidence.md       research behind the playbook
 │   ├── workflow.md              per-question checklist
 │   ├── aggregation-and-scoring.md   the math: geo-mean of odds, extremizing, Brier
 │   ├── rationale-quality.md     checklist for judging the written rationale
@@ -47,7 +44,7 @@ Your calibration ledger is **not** stored in this folder — see
 [Where your forecasts are stored](#where-your-forecasts-are-stored).
 
 ## The workflow in one line
-**Triage → Fermi-ize → base rate → adjust (Bayes) → many eyes (ensemble) → number → update-triggers → log & score.**
+**Triage → decompose → outside view → inside view → weigh perspectives → quantify → plan updates → record and score.**
 
 See `SKILL.md` for the full pipeline and `references/workflow.md` for the paste-in checklist.
 
@@ -84,7 +81,7 @@ cd scripts
 # Outside view: 3 of 11 comparable cases resolved YES
 python3 baserate.py --hits 3 --total 11
 
-# Inside view: update that anchor with two pieces of evidence
+# Inside view: update a chosen prior with two conditional likelihood ratios
 python3 bayes.py --prior 0.31 --lr 2.0 --lr 0.8
 
 # Fermi-ized numeric question via Monte Carlo
@@ -97,22 +94,27 @@ python3 aggregate.py 0.6 0.7 0.55 0.8
 python3 aggregate.py --p 0.6 --forecaster alice --p 0.7 --forecaster bob --track-log "$FORECAST_LOG"
 python3 aggregate.py --p 0.6 --date 2026-07-01 --p 0.7 --date 2026-07-12 --half-life-days 14
 
-# Log a forecast, update it when a trigger fires, then (later) resolve and score it
-python3 forecastlog.py add --question "Will X ship by 2026-12-31?" --prob 0.35 --resolve-by 2026-12-31 --tags product --baseline-prob 0.30
-python3 forecastlog.py update --id 1 --prob 0.45 --note "positive earnings surprise"
-# If the question is withdrawn/invalid, retire it without changing its probability or scoring it
-python3 forecastlog.py supersede --id 1 --reason "question withdrawn" --replaced-by 3
+# Try the lifecycle in a separate sample ledger
+(
+example_dir=$(mktemp -d)
+export FORECAST_LOG="$example_dir/forecasts.jsonl"
+python3 forecastlog.py add --question "Will version 2 appear on the release page by 2026-12-31 UTC?" --prob 0.35 --resolve-by 2027-01-01 --forecaster demo --baseline-prob 0.30
+python3 forecastlog.py update --id 1 --prob 0.45 --note "release candidate published"
 python3 forecastlog.py list --overdue
 python3 forecastlog.py list --due 14
 python3 forecastlog.py resolve --id 1 --outcome 0
-python3 brier.py --baseline-field baseline_prob
+python3 brier.py --forecaster demo --baseline-field baseline_prob
 # Optional: also score how long each belief was held before resolution
 python3 brier.py --time-weighted
 
 # Log an ordered numeric/range distribution; it is RPS-scored separately from binary Brier
 python3 forecastlog.py add --question "2027 units?" --bins "under-10,10-20,over-20" --dist "0.2,0.5,0.3" --resolve-by 2027-12-31
 python3 forecastlog.py resolve --id 2 --outcome-bin 10-20
+python3 brier.py
+)
 ```
+
+For a withdrawn or void question, record its reason with `forecastlog.py supersede --id N --reason "..."`.
 
 The forecasting toolkit and Python tests require **Python 3.8+** (standard library — no pip installs).
 TLA+ verification uses the shared **Oracle queue** and its pinned JDK/TLC toolchain;
@@ -156,10 +158,9 @@ The playbook is plain Markdown and the tools are plain CLIs, so portability is j
 ## Design choices
 - **Stdlib-only Python** so it runs anywhere with zero setup; the language is an implementation
   detail — any harness can call the CLIs.
-- **Outside-view-first, tool-verified, logged-and-scored** are enforced as discipline rules in
-  `SKILL.md`, because those are the habits the research shows actually move accuracy.
-- **Geometric mean of odds** as the default pool (external Bayesianity), with extremizing
-  available but off by default (it hurts on correlated/small panels).
+- The playbook starts with comparable cases or an explicit judgmental prior and calls for
+  evidence-based revisions and scoring after resolution.
+- The default binary pool uses the geometric mean of odds. Extremizing is off by default.
 - **Append-only forecast ledger**: new forecasts, belief updates, resolutions, and supersessions
   are JSONL events; readers fold them into current snapshots for listing/scoring. Updates preserve
   the full `prob_history` trajectory and resolve on the latest probability. Supersessions preserve

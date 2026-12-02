@@ -5,9 +5,8 @@ This is the engine for the ENSEMBLE workflow: run the same question through
 several agents (Claude, Codex, Aider, humans...), collect each one's
 probability, then pool them here.
 
-Default method is the GEOMETRIC MEAN OF ODDS, which the forecasting literature
-recommends as the best simple pool (it satisfies "external Bayesianity" — pooling
-then updating equals updating then pooling):
+The default is the GEOMETRIC MEAN OF ODDS. For interior probabilities and fixed
+normalized weights, a common likelihood-ratio update commutes with the pool:
 
     odds_i   = p_i / (1 - p_i)
     pooled   = geomean(odds_i)  = (prod odds_i) ** (1/n)     # or weighted
@@ -17,8 +16,8 @@ Optional EXTREMIZING sharpens the pool by scaling the pooled log-odds:
 
     logit(p_ext) = a * logit(p_pooled),   a >= 1
 
-Extremizing helps when forecasters are diverse and each sees independent signal;
-it hurts when they are correlated or few.  Keep a in ~[1.0, 2.5]; default 1.0 (off).
+The benefit depends on information overlap and the pool used. Keep the default
+of 1.0 (off) unless comparable held-out results support an expansion.
 
 Examples
 --------
