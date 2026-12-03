@@ -104,12 +104,10 @@ maintained-main trust boundary, not a sandbox for hostile jobs: runner/action
 preparation occurs before the pre-job hook, and administrators must review main.
 See [GitHub's security guidance](https://docs.github.com/en/actions/reference/security/secure-use).
 
-Runner **2.338.2** is installed from the upstream ARM64 archive pinned to
+The 2026-12-03 merged-main run reported runner **2.338.2**. Its upstream ARM64 archive was pinned to
 SHA-256 `670adb2f268fe21dcbb58b3db0e0aa9d5b3bddfe2c651481336e561ff86de945`.
-Automatic runner updates are disabled because binaries are root-owned. An
-administrator must install upstream updates within GitHub's supported update
-window (normally 30 days, sooner for critical fixes), verify the archive and
-restart this service. TLC is installed read-only at
+The host updater described above owns later installs. The Actions setup log
+reports the runner version used for each run. TLC is installed read-only at
 `/opt/tla/tla2tools-1.7.4.jar`; the campaign checks its hash on every run.
 Changes to the admission source need an explicit root-owned deployment; a
 repository checkout cannot replace the installed hook. Verify deployed/source

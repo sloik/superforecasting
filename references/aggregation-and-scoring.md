@@ -40,7 +40,7 @@ When forecasters have comparable scored histories, the tool can weight them by s
     python3 scripts/aggregate.py \
       --p 0.60 --forecaster alice \
       --p 0.70 --forecaster bob \
-      --track-log "$FORECAST_LOG"
+      --track-log /path/to/scored-forecasts.jsonl
 
 The tool uses a conservative prior (`prior_brier=0.25`, `prior_n=5`) so one lucky forecast
 does not dominate. Missing track records default to weight 1. Treat these weights as a nudge,
@@ -53,7 +53,7 @@ are pooling forecasts made at different times:
     python3 scripts/aggregate.py \
       --p 0.60 --date 2026-07-01 \
       --p 0.70 --date 2026-07-12 \
-      --half-life-days 14
+      --half-life-days 14 --as-of 2026-07-14
 
 Use time decay when the information environment changes quickly. Do not use it to erase a
 still-valid older rationale just because it is older.
