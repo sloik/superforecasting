@@ -19,21 +19,30 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PublicDocumentationTests(unittest.TestCase):
-    def test_readme_quick_start_runs_in_an_empty_ledger(self):
+    def test_readme_quick_start_uses_its_own_ledger(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         quick_start = readme.split("## Quick start\n", 1)[1]
         _, opening, block = quick_start.partition("```bash\n")
         command, closing, _ = block.partition("\n```\n")
         self.assertTrue(opening and closing, "Quick start should have an executable Bash example")
         with tempfile.TemporaryDirectory() as directory:
-            env = dict(os.environ, TMPDIR=directory, FORECAST_LOG=str(Path(directory) / "empty.jsonl"))
-            result = subprocess.run(
-                ["bash", "-eu", "-o", "pipefail", "-c", command],
-                cwd=ROOT, env=env, capture_output=True, text=True, timeout=30,
-            )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Brier score      : 0.2025", result.stdout)
-        self.assertIn("Mean RPS                    : 0.1300", result.stdout)
+            configured_ledger = Path(directory) / "caller-ledger"
+            configured_ledger.mkdir()
+            env = dict(os.environ, TMPDIR=directory)
+            env.pop("FORECAST_LOG", None)
+            for configured in (False, True):
+                with self.subTest(configured=configured):
+                    if configured:
+                        # A directory is unusable as a ledger. Any attempt to read it fails.
+                        env["FORECAST_LOG"] = str(configured_ledger)
+                    result = subprocess.run(
+                        ["bash", "-eu", "-o", "pipefail", "-c", command],
+                        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("Brier score      : 0.2025", result.stdout)
+                    self.assertIn("Mean RPS                    : 0.1300", result.stdout)
+                    self.assertEqual(list(Path(directory).iterdir()), [configured_ledger])
 
     def test_relative_documentation_links_resolve(self):
         docs = [ROOT / name for name in ("README.md", "SKILL.md", "AGENTS.md", "formal/README.md")]

@@ -75,8 +75,14 @@ python3 scripts/baserate.py --hits 3 --total 11
 
 ## Quick start
 
+Run this example from the repository root. It uses synthetic forecasts and a temporary ledger.
+
 ```bash
-cd scripts
+(
+cd scripts || exit 1
+example_dir=$(mktemp -d) || exit 1
+trap 'rm -f -- "$example_dir/forecasts.jsonl"; rmdir -- "$example_dir"' EXIT
+export FORECAST_LOG="$example_dir/forecasts.jsonl"
 
 # Outside view: 3 of 11 comparable cases resolved YES
 python3 baserate.py --hits 3 --total 11
@@ -90,15 +96,11 @@ python3 montecarlo.py --json '{"trials":50000,"vars":{"x":{"dist":"triangular","
 # Ensemble: pool four agents' probabilities
 python3 aggregate.py 0.6 0.7 0.55 0.8
 
-# Ensemble with track-record and recency weighting
-python3 aggregate.py --p 0.6 --forecaster alice --p 0.7 --forecaster bob --track-log "$FORECAST_LOG"
-python3 aggregate.py --p 0.6 --date 2026-07-01 --p 0.7 --date 2026-07-12 --half-life-days 14
+# Compare two forecasts at a fixed information date
+python3 aggregate.py --p 0.6 --date 2026-07-01 --p 0.7 --date 2026-07-12 --half-life-days 14 --as-of 2026-07-14
 
-# Try the lifecycle in a separate sample ledger
-(
-example_dir=$(mktemp -d)
-export FORECAST_LOG="$example_dir/forecasts.jsonl"
-python3 forecastlog.py add --question "Will version 2 appear on the release page by 2026-12-31 UTC?" --prob 0.35 --resolve-by 2027-01-01 --forecaster demo
+# Try the binary lifecycle with its own question and rationale
+python3 forecastlog.py add --question "Will version 2 appear on the release page by 2026-12-31 UTC?" --prob 0.35 --resolve-by 2027-01-01 --forecaster demo --rationale "Use the official release page. Count the final version 2 release only."
 python3 forecastlog.py update --id 1 --prob 0.45 --note "release candidate published"
 python3 forecastlog.py list --overdue
 python3 forecastlog.py list --due 14
@@ -116,6 +118,7 @@ python3 brier.py
 ```
 
 For a withdrawn or void question, record its reason with `forecastlog.py supersede --id N --reason "..."`.
+To weight forecasts by comparable scored histories, see [track-record weights](references/aggregation-and-scoring.md#track-record-weights).
 
 The forecasting toolkit and Python tests require **Python 3.8+** (standard library — no pip installs).
 TLA+ verification uses the shared **Oracle queue** and its pinned JDK/TLC toolchain;
@@ -128,7 +131,7 @@ The ledger lives **outside** this folder, so the skill never writes into its own
 it keeps working when installed read-only or symlinked, and one setting points every harness
 on the machine at the same record. Resolution order, highest priority first:
 
-1. `--log <path>` on any command
+1. `--log <path>` on `forecastlog.py` or `brier.py`
 2. `$FORECAST_LOG`
 3. `~/.superforecasting/forecasts.jsonl` (created on first write)
 
@@ -188,6 +191,9 @@ On pushes and pull requests, hosted CI checks the Git index for private paths an
 the Python 3.8–3.15 matrix. The suite also runs the quick start with a synthetic ledger,
 checks relative documentation links, and checks that every formal configuration is registered.
 The [Oracle campaign](formal/README.md#oracle-ci) runs on pushes to `main` and can be dispatched there.
+The [main ruleset](https://github.com/sloik/superforecasting/rules/28635956) requires an up-to-date
+pull request and all eight hosted test jobs. If the matrix job names change, update the ruleset's
+check names too. Oracle runs after merge.
 
 ## License
 MIT — see [LICENSE](LICENSE).
