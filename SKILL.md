@@ -1,273 +1,57 @@
 ---
 name: superforecasting
 description: >-
-  Use when asked "how likely is X", "will Y happen by date Z", "what's the
-  probability", "should I bet/decide", or any consequential-decision question.
-  Runs Tetlock's superforecaster pipeline: triage, Fermi-ize, outside view
-  (base rates), inside view, weigh clashing forces, quantify a fine-grained
-  probability, verify every claim with tools/web, then log and Brier-score it
-  for calibration. Portable across Claude, Codex, Aider, or any agent that
-  reads Markdown and runs python3.
-version: 1.0.0
-author: Lukasz Stocki
+  Use for probability questions, forecasts with a deadline, and consequential
+  decisions. Frame a resolvable question, decompose it, look for a reference class,
+  weigh and verify evidence, quantify uncertainty, and record and score forecasts
+  when the outcomes are observable. Works with Markdown and Python 3.
 license: MIT
+metadata:
+  version: "1.1.0"
+  author: Lukasz Stocki
 ---
 
 # Superforecasting Playbook
 
-> A discussion-driven forecasting assistant. It reasons WITH you, uses tools to
-> **verify claims, check assumptions, fetch data, and run the statistics**, and
-> ends every question with a calibrated probability you can score later.
-> Built on Philip Tetlock's *Superforecasting* and the IARPA Good Judgment Project.
+Produce a testable forecast with enough evidence and assumptions for someone else to challenge it. Measure calibration across resolved forecasts over time. The [glossary](references/glossary.md) defines the terms used here, in the templates, and in the scoring tools.
 
-## What this is for
+## Choose the mode
 
-Two modes, one engine:
+- **Operator.** The agent researches and makes the forecast. Record the agent's forecaster ID.
+- **Copilot.** Default for a user's own tournament entry. Elicit the user's initial estimate before showing the agent's estimate. Bring verified facts, reference classes, and serious counterarguments. The user selects the assumptions and commits their final estimate before seeing the agent's. Label each estimate by its actual author and score separately with `python3 scripts/brier.py --forecaster <id>`. A copilot that has already seen the user's estimate can critique it. Use a responder who has not seen that estimate for a separately elicited forecast.
+- **Coach.** On request, the user researches and forecasts while the agent asks questions. Attribute the forecast to the user.
 
-- **Forecasting core** — discrete questions that resolve YES/NO or into ranges by a
-  date ("Will inflation exceed 5% in Q4?", "Will this project ship v2 before year-end?").
-  Optimized for calibration and Brier scoring.
-- **Good-judgment mode** — any consequential question or decision where you want the
-  same rigor (reference classes, clashing forces, honest uncertainty) even if it will
-  never be formally scored.
+For decisions, forecast material outcomes under each feasible option, then separately discuss costs, benefits and the threshold at which the choice changes. Use scenarios or a decision threshold when a scorable forecast cannot be formulated. See [question typing](references/question-typing.md) for supported formats.
 
-## Operating principles (the mindset to run in)
+## Run the eight steps
 
-These are the traits the research singles out — adopt them, don't just cite them:
+1. **Triage.** Write exactly what resolves YES or NO, or define the ordered outcome bins. Specify the observation cutoff, forecast lock, resolution source, expected resolution date, and what happens if evidence is delayed or inconclusive. Use a time zone when it can affect the outcome. Keep tournament wording fixed and look up its void rules. Scale effort to tractability and stakes.
+2. **Decompose.** Break the event into measurable drivers. For alternative scenarios, make them mutually exclusive and exhaustive and weight each conditional probability by its scenario probability. For sequential conditions, multiply conditional probabilities. When modeling a quantity, `scripts/montecarlo.py` samples each named input independently. Represent shared drivers explicitly or run scenarios and sensitivity checks when inputs move together. Report threshold probabilities and quantiles as results under those assumptions.
+3. **Take the outside view.** Before detailed case-specific adjustment, specify the population, eligibility, comparable observation window, and the denominator. Check selection, incomplete follow-up and changes in the underlying process. Compute a measured base rate as YES cases divided by eligible cases using `scripts/baserate.py --hits k --total n`. Report the counts, chosen prior and sensitivity to other defensible classes. The Wilson interval describes sampling uncertainty in the reference-class proportion under its assumptions. If no comparable count is available, say so and identify any proxy or judgmental prior and how the result changes across plausible priors.
+4. **Take the inside view.** Verify material empirical claims against primary records or data and cross-check important, disputed or ambiguous claims when independent evidence exists. Note single-source limitations and distinguish observed facts from estimates. Weigh the strongest causal forces in each direction and check what the prior already reflects. Use `scripts/bayes.py` when credible likelihood ratios can be estimated. For related signals use conditional likelihood ratios, one joint update, or alternative scenarios. Label approximate ratios as judgments and test sensitivity. When the evidence does not support a ratio, explain the direction and size of the judgmental revision directly.
+5. **Weigh perspectives.** Try a credible alternative explanation or ask responders to return estimates before seeing each other's answers. Use the same [question packet](templates/question-packet.md), cutoff and information date. Investigate disagreement and shared evidence. Personas and model runs can expose different assumptions even when they rely on common information. For multiple binary estimates, `scripts/aggregate.py` defaults to a mean of log odds. A simple mean is a useful comparison. Leave extremizing off unless comparable held-out results support it and the inputs bring distinct information.
+6. **Quantify.** Commit a probability for a binary event or a coherent distribution across predeclared ordered outcome bins. Check complements, nested thresholds, conditional branches and the sensitivity of the number to material assumptions. Choose precision the evidence supports. Use [the rationale checklist](references/rationale-quality.md), and provide **Why right** and **Why wrong** bullets with evidence and concrete failure modes. If the task lacks criteria that let you commit a forecast, describe the evidence or wording that would make it scorable.
+7. **Plan updates.** Record the expected signal, direction, approximate impact when defensible, and when to review. Revise on material evidence up to the forecast lock or until the outcome becomes known, whichever comes first. Use `scripts/forecastlog.py update --id N --prob X --note "<evidence>"` for a binary forecast. The ledger appends the revision under the same ID. Ordered distribution revisions are currently unsupported by `update`.
+8. **Record and score.** Log each real forecast when committed with its estimate, rationale, original criteria and expected resolution date (`--resolve-by`). Use `forecastlog.py list --overdue` or `list --due N` when reviewing deadlines. Resolve against the original criteria and document the outcome source in the forecast record. If the question is void, use `forecastlog.py supersede --id N --reason "..."`. Score resolved binary forecasts with `brier.py` and ordered distributions with RPS via the same tool. Use matched questions and comparable forecast times for baseline or crowd comparisons. Review calibration over a meaningful sample and capture a lesson at resolution.
 
-- **Foxes, not hedgehogs.** No single grand theory. Gather many small pieces of evidence
-  from many sources and stitch them together (the *dragonfly eye*).
-- **Actively open-minded.** Treat your own first answer as a hypothesis to attack. Seek
-  the strongest case *against* it before committing.
-- **Perpetual beta.** The single strongest predictor of forecasting skill — ~3× stronger
-  than raw intelligence — is the commitment to update beliefs and self-improve. Every
-  forecast gets logged and scored so the loop closes.
-- **Probabilistic, numerate, fine-grained.** Say 0.63, not "likely". Distinguish 0.60 from
-  0.65 when the problem supports it — but no false precision.
-- **Doubt-driven.** Comfortable saying "I don't know yet, here's how I'd find out."
+Use the [per-question checklist](references/workflow.md) during a forecast and the [forecast record](templates/forecast-record.md) to record the result. For multi-agent work, use the [ensemble compile sheet](templates/ensemble-compile.md). Do not use a forecast or its score as evidence for unrelated questions without checking comparability.
 
-## Copilot mode (default when the user enters tournament questions themselves)
+## Tools
 
-When the user is answering a question under their own name (GJ Open etc.), the goal is
-**their** skill and **their** calibration. Division of labor — the skill does the legwork,
-the user makes the judgment calls:
+| Task | Command or reference |
+| --- | --- |
+| Measure the reference-class proportion | `scripts/baserate.py --hits k --total n` |
+| Apply a supported likelihood ratio | `scripts/bayes.py --prior P --lr LR` |
+| Simulate a decomposed quantity | `scripts/montecarlo.py --spec model.json` |
+| Pool binary forecasts | `scripts/aggregate.py P1 P2 P3` |
+| Record a forecast | `scripts/forecastlog.py add --question "..." --prob P --resolve-by YYYY-MM-DD` |
+| Record an ordered distribution | `scripts/forecastlog.py add --question "..." --bins "low,mid,high" --dist "0.2,0.5,0.3"` |
+| Resolve and score | `scripts/forecastlog.py resolve` then `scripts/brier.py` |
+| Inspect one forecaster or score a binary probability history | `scripts/brier.py --forecaster ID` or `scripts/brier.py --time-weighted` |
+| Compare against a baseline | `scripts/brier.py --baseline-prob P` or `scripts/brier.py --baseline-field crowd_prob` |
 
-**The skill provides (proactively, without being asked twice):**
-- Facts and stats: fetch, verify (≥2 sources), and present the data the question needs —
-  current values, historical series, resolution-source quirks.
-- Base-rate candidates: propose 2-3 defensible reference classes WITH their computed rates
-  (`baserate.py`) and say what each one assumes.
-- Theses for both sides: the strongest case FOR and AGAINST (or up/down for numeric
-  questions), each tied to evidence — the clashing-forces step done as research.
-- The math: run `bayes.py` / `montecarlo.py` / `aggregate.py` on the user's chosen inputs
-  and show what follows, including inconsistencies.
-- Bias and rationale checks: flag which watchlist items are most in play for this question.
+Run the scripts with `python3`. Use `--help` to see inputs. The ledger path is `--log`, then `$FORECAST_LOG`, then `~/.superforecasting/forecasts.jsonl`. The default binary score uses the latest probability at resolution. The forecaster enforces the forecast lock because the ledger permits updates on open binary entries until they are resolved or superseded. The optional time-weighted score covers the recorded trajectory and may differ from a tournament's rules. See [aggregation and scoring](references/aggregation-and-scoring.md) for formulas and conventions.
 
-**The user decides:**
-- Which reference class anchors the forecast.
-- How much each thesis weighs (the LRs / the distribution shape).
-- The final probability (or bin distribution) — committed before the agent reveals its own.
+## Method and evidence
 
-**Still binding:**
-- The agent does NOT state its own final probability until the user commits theirs; then
-  compare and discuss the gap — the divergence is the lesson.
-- Log the user's number with `--forecaster <user>` (optionally the agent's with
-  `--forecaster <agent>`) so `brier.py` tracks the user's calibration curve separately.
-- Post-mortem at resolution (commandments #8, #10): reference class, LR sizing, luck vs
-  process — one written lesson per resolved question.
-
-**Mode selection — decided per question, by whether the user has an opinion:**
-
-- **User has no opinion on the question** (or doesn't care to form one) → **operator mode**:
-  the agent runs the full pipeline and delivers the calibrated answer with its why-right /
-  why-wrong bullets; the user may post it as-is. Log it with the agent as forecaster so
-  the calibration ledger stays honest about who authored it.
-- **User has an opinion** → **discussion mode (copilot)**: the user states their initial
-  view and rough probability FIRST, then it's a structured argument over the pipeline —
-  the agent brings verified facts, base-rate candidates, and the strongest case against
-  the user's position; the user defends, adjusts, or holds. The agent reveals its own
-  independent number only after the user's is fixed; if they still diverge, treat the two
-  as a mini-ensemble (`aggregate.py`) and discuss what the gap means before the user
-  picks the final entry. Log both numbers under their own `--forecaster` ids.
-- **Coach mode** (fully Socratic — the user also does the research, the agent only asks
-  questions) remains available on request for deliberate practice.
-
-If it's unclear whether the user has an opinion, ask that one question first — it picks
-the mode.
-
-## The pipeline (run these steps, out loud, with the user)
-
-Work through the eight steps as a conversation. Show your reasoning; invite challenge at
-each step. Bind the marked steps to the tools in `scripts/` and to web/data search.
-
-**1. TRIAGE — is this worth forecasting, and is it well-posed?**
-   - Restate the question so it has an unambiguous resolution criterion and date.
-     ("What *exactly* counts as YES? Who declares it? By when?")
-   - Judge difficulty: *clocklike* (simple rule gets you there) vs *cloudlike*
-     (chaotic, unforecastable) vs the **Goldilocks zone** where effort pays. Spend effort
-     where it moves the needle.
-
-**2. DECOMPOSE (Fermi-ize) — break the problem into knowable parts.**
-   - Split into sub-questions. Separate what is *knowable* from what is *speculative*.
-   - Push each unknown down to the smallest thing you can actually estimate or look up.
-   - → For quantities with ranges, model them with **`scripts/montecarlo.py`**.
-
-**3. OUTSIDE VIEW FIRST — anchor on a base rate.**
-   - Ask: "How often do things of *this sort* happen in situations of *this sort*?"
-   - Define a reference class, count YES-out-of-total, and start there — *before* any
-     case-specific reasoning. This defeats the #1 error: anchoring on the vivid inside story.
-   - → **`scripts/baserate.py --hits k --total n`** for the anchor + interval.
-   - → Use **web/data search** to source the counts; verify them against 2+ sources.
-
-**4. INSIDE VIEW — adjust for what's specific to this case.**
-   - Now bring in the particulars. Adjust the anchor *modestly* — most adjustments should
-     be small. List the **clashing causal forces**: for every reason it happens, name a
-     reason it doesn't.
-   - → Encode each adjustment as a likelihood ratio and update with **`scripts/bayes.py`**.
-
-**5. WEIGH PERSPECTIVES (dragonfly eye / ENSEMBLE).**
-   - Deliberately gather independent views. Two ways:
-     a. *Within one conversation*: argue the question from 2-3 genuinely different framings
-        and reconcile them.
-     b. *Across agents*: hand the **question packet** (`templates/question-packet.md`) to
-        several harnesses (Claude, Codex, Aider) or people, collect each one's
-        probability + rationale, then pool them.
-   - → Pool with **`scripts/aggregate.py`** (geometric mean of odds; optional extremizing
-     when the views are diverse and independent). Inspect wide disagreement before trusting
-     the pool — it usually signals a hidden assumption worth surfacing.
-
-**6. QUANTIFY — commit to a fine-grained probability.**
-   - State a single number (or a distribution for range questions). Sanity-check it:
-     does it beat the base rate for a reason? Is it consistent with the sub-estimates?
-   - → Cross-check with the simulation / Bayes outputs so the number and the math agree.
-   - → Run the rationale-quality pass in **`references/rationale-quality.md`**: the written
-     rationale must show base-rate/statistical reasoning, clashing forces, update logic, and
-     no severe red flags before you log it.
-   - → **Always present the number with two bullet lists: "why I think this is right"
-     (each bullet tied to a verified fact or computed anchor) and "why I might be wrong"
-     (each bullet naming a concrete assumption that could fail, ideally with the direction
-     it would move the forecast).** A bare probability is an incomplete output.
-
-**7. UPDATE PLAN — decide in advance what would change your mind.**
-   - Name the signals that would move the forecast up or down, and by roughly how much
-     (as likelihood ratios). This turns future news into disciplined updates, not overreaction.
-   - Avoid both under-reaction (anchoring) and over-reaction (chasing noise) — the
-     "error-balancing bicycle."
-   - When a named trigger actually fires, record the revision with
-     **`scripts/forecastlog.py update --id N --prob X --note "<trigger>"`**. It appends an
-     `update` event (append-only, same id), so the belief-trajectory is preserved in
-     `prob_history` and the forecast is still Brier-scored on its latest probability.
-
-**8. RECORD & SCORE — close the loop (perpetual beta).**
-   - Log the forecast with its rationale via **`scripts/forecastlog.py add`**.
-   - Before resolving, surface open deadlines with **`scripts/forecastlog.py list --overdue`**
-     or **`scripts/forecastlog.py list --due N`**.
-   - For an ordered numeric/range distribution, log ordered `--bins` with a matching `--dist`
-     vector and resolve with `--outcome-bin`; the ledger reports RPS separately from binary Brier.
-   - When it resolves, **`forecastlog.py resolve`**, then **`scripts/brier.py`**
-     for the calibration/resolution decomposition. Study where your 70%s don't happen 70%
-     of the time. Add **`--time-weighted`** to score the opt-in, duration-weighted belief
-     trajectory alongside the standard latest-probability Brier.
-   - If a question is withdrawn or becomes invalid, retire it with
-     **`forecastlog.py supersede --id N --reason "..."`**, optionally naming a replacement with
-     `--replaced-by M`. Supersession preserves the probability trajectory but excludes the
-     forecast from Brier/RPS scoring; never move its probability merely for bookkeeping.
-   - **Where the ledger lives:** `$FORECAST_LOG` if set, otherwise
-     `~/.superforecasting/forecasts.jsonl`; `--log <path>` overrides both. It is deliberately
-     outside the skill directory, so the skill works installed read-only or symlinked and one
-     env var points every harness at the same record.
-
-## Tool map (what to reach for, when)
-
-| Need in the pipeline                        | Tool / action |
-|---------------------------------------------|---------------|
-| Verify a claim or assumption                | web search + cross-check ≥2 independent sources |
-| Fetch data / counts for a reference class   | web search, connected data sources |
-| Base rate + honest interval (outside view)  | `scripts/baserate.py` |
-| Update a prior with evidence (inside view)  | `scripts/bayes.py` |
-| Combine range-valued sub-estimates          | `scripts/montecarlo.py` |
-| Pool multiple agents'/people's forecasts    | `scripts/aggregate.py` |
-| Pool by track record or recency              | `scripts/aggregate.py --track-log ... --half-life-days ...` |
-| Check rationale quality                      | `references/rationale-quality.md` |
-| Record a forecast + rationale               | `scripts/forecastlog.py add` |
-| Record an ordered range distribution         | `scripts/forecastlog.py add --bins ... --dist ...` |
-| Log a triggered belief update               | `scripts/forecastlog.py update --id N --prob X` |
-| Retire an invalid/withdrawn forecast         | `scripts/forecastlog.py supersede --id N --reason ...` |
-| Resolve & score, measure calibration        | `scripts/forecastlog.py resolve` + `scripts/brier.py` |
-| Score the belief trajectory (opt-in)         | `scripts/brier.py --time-weighted` |
-| Compare against baseline/crowd skill        | `scripts/brier.py --baseline-prob ...` or `--baseline-field ...` |
-
-All scripts are **stdlib-only Python 3** (no installs). Run `python3 scripts/<name>.py --help`.
-Any harness can shell out to them; they also import cleanly as functions.
-
-## Discipline rules (do not skip)
-
-- **Never state a base rate or statistic from memory** for a real, current question —
-  look it up and verify. Memory is for method, not for facts.
-- **Outside view before inside view.** Always. Write the anchor down first.
-- **Show the math.** If you claim a probability, the Bayes/Monte-Carlo/aggregate output
-  should back it. No unsupported "vibes" numbers.
-- **Quantify uncertainty**, don't hide it. Prefer ranges and intervals to false points.
-- **Check the rationale, not just the number.** A forecast with a persuasive but weak rationale
-  is still weak; inspect for statistical reasoning, sourcing, update logic, and red flags.
-- **Every final forecast ships with "why right / why wrong" bullets.** Never output a
-  probability without the case for it and the concrete ways it could fail. This applies in
-  every mode (operator, copilot, coach) and to every harness.
-- **Log every real forecast** so calibration can be measured. An unscored forecast wastes
-  the most valuable feedback you have.
-- **Surface disagreement** in the ensemble rather than averaging it away silently.
-
-## Common Pitfalls
-
-The failure modes that most often wreck a forecast. Each has a tell you can catch in your own
-draft — the full watchlist, with a debiasing move for every entry, is
-`references/cognitive-biases.md`.
-
-| Pitfall | The tell |
-|---------|----------|
-| **Anchoring on the inside view** | You jumped straight to the vivid story of *this* case; no base rate was ever computed |
-| **Base-rate neglect** | No reference class is named anywhere in the rationale |
-| **Overconfidence** | Probabilities cluster near 0/1; intervals are suspiciously tight |
-| **Narrative lock-in (hedgehog)** | One Big Theory explains every part of the question |
-| **Over-reaction to news** | A single headline moved the number a lot; the honest likelihood ratio is usually near 1 |
-| **Ensemble groupthink** | An all-LLM panel agrees because it shares priors — do **not** extremize correlated views |
-| **Wishful thinking** | The forecast is what you want; you would not take the other side at these odds |
-| **Hindsight at resolution** | "I basically knew it" — luck and skill are not separable on one case |
-
-Before committing a number, run the pre-mortem in `references/cognitive-biases.md`:
-*assume this forecast turns out badly wrong — what is the most likely reason?*
-
-## Verification Checklist
-
-Did you actually do it, or only mean to? The full per-question version is
-`references/workflow.md`; this is the short gate before you commit a probability.
-
-- [ ] Resolution criterion, resolver, and date are unambiguous.
-- [ ] Difficulty triaged — and cloudlike questions were named as such, not forced.
-- [ ] **Outside view computed first**, and written down before any case-specific reasoning.
-- [ ] Every count and statistic came from a tool or source, **never from memory**, verified
-      against ≥2 independent sources.
-- [ ] Adjustments encoded as likelihood ratios and actually run through `bayes.py` — the number
-      is backed by output, not vibes.
-- [ ] For each "why YES", a "why NO" was named (clashing forces).
-- [ ] ≥2 independent framings or agents consulted; disagreement investigated, not averaged away.
-- [ ] Probability is fine-grained but not falsely precise.
-- [ ] **"Why right / why wrong" bullets written** — never ship a bare probability.
-- [ ] Update triggers listed, with the signals that would move it either way.
-- [ ] Forecast logged with a resolve-by date; a reminder exists to actually resolve it.
-
-## Deep references
-
-- `references/ten-commandments.md` — Tetlock's ten commandments, expanded.
-- `references/workflow.md` — the pipeline as a checklist you can paste per question.
-- `references/aggregation-and-scoring.md` — the math: geo-mean of odds, extremizing, Brier decomposition.
-- `references/rationale-quality.md` — checklist for judging the written rationale before logging.
-- `references/cognitive-biases.md` — the bias watchlist + debiasing moves.
-- `references/question-typing.md` — triage: clocklike vs cloudlike, question classes.
-- `templates/` — question packet, forecast record, ensemble compile sheet.
-
-## Sources
-
-Built from: Tetlock & Gardner, *Superforecasting* (2015); the Good Judgment Project / IARPA
-ACE findings; and the forecast-aggregation literature (geometric mean of odds, extremizing;
-Murphy's Brier decomposition). See `references/` files for citations.
+The eight-step pipeline is this toolkit's implementation of principles in Tetlock and Gardner's *Superforecasting*. Good Judgment Project studies found benefits from training, teamwork and tracking in their geopolitical tournament. They also examined characteristics of high-performing forecasters. Performance on a particular forecasting task still needs its own evaluation. See [the method audit](references/method-evidence.md), [the book summary](references/ten-commandments.md), and the [bias checklist](references/cognitive-biases.md).

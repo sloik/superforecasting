@@ -3,9 +3,8 @@
 
 Once you have decomposed a question into sub-quantities (the Fermi move), you rarely
 know each one exactly — you know a plausible RANGE.  This tool samples each uncertain
-input from a distribution, combines them with your formula thousands of times, and
-reports the resulting distribution of the answer.  It turns "I roughly think..." into
-a calibrated probability with honest error bars.
+input independently from its distribution and evaluates your formula repeatedly.
+The estimated probabilities and quantiles depend on the input assumptions.
 
 Spec (JSON, via --spec file.json or --json '...'):
 

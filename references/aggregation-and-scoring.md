@@ -3,42 +3,39 @@
 ## 1. Combining forecasts (the ensemble / crowd step)
 
 You have several probabilities p₁…pₙ for the same YES/NO question (from different agents,
-models, framings, or people). How to pool them into one?
+models, or people) with the same resolution criteria and information date. See the [glossary](glossary.md).
 
-### Recommended: geometric mean of ODDS
-Convert each to odds oᵢ = pᵢ / (1 − pᵢ), take the geometric mean, convert back:
+### Toolkit default: geometric mean of odds
 
-    o_pool  = (o₁ · o₂ · … · oₙ)^(1/n)
-    p_pool  = o_pool / (1 + o_pool)
+Convert each probability to odds, take the geometric mean, then convert back:
 
-Equivalently, it is the inverse-logit of the mean of the log-odds (logits). This pool
-satisfies **external Bayesianity** — pooling-then-updating equals updating-then-pooling —
-and empirically beats the plain average of probabilities on real, small, diverse panels.
-Use weights when some forecasters are more trustworthy (track record).
+    oᵢ = pᵢ / (1 − pᵢ)
+    o_pool = (o₁ · o₂ · … · oₙ)^(1/n)
+    p_pool = o_pool / (1 + o_pool)
 
-Why not the simple average of probabilities? It is dominated by the crowd's least-confident
-members and can be logically inconsistent under updating.
+Equivalently, take the inverse-logit of the mean log odds. For the mathematical
+pool with fixed normalized weights, applying the same likelihood ratio to each
+forecast commutes with pooling. This property is called external Bayesianity.
+The tool clips inputs to `[1e-6, 1 - 1e-6]` before taking logs, so the identity
+applies when neither order activates clipping. Compare with a simple probability
+mean when forecasts differ sharply or include near-certain estimates.
 
-### Optional: extremizing
-Diverse independent forecasters each see part of the signal; the pool is systematically
-*under-confident*. Sharpen it by scaling the pooled log-odds by a factor a ≥ 1:
+### Optional extremizing
+
+The factor `a` scales the pooled log odds:
 
     logit(p_ext) = a · logit(p_pool)
 
-- a = 1 → no extremizing.
-- a ≈ 1.5–2.5 → typical helpful range **when** forecasters are many, diverse, and independent.
-- Extremizing **hurts** when forecasters are few or highly correlated (they'd be echoing each
-  other, so pushing to the extreme just amplifies a shared error). Default to a = 1 and only
-  extremize deliberately.
-- **All-LLM panels are correlated by default.** Claude, Codex, etc. share large parts
-  of their training data and priors — treat their agreement as partially one vote, and do NOT
-  extremize an ensemble made only of LLM agents. Extremizing earns its keep with genuinely
-  independent inputs (different people, different data sources, different methods).
+The default `a = 1` leaves the pool as computed. The value of extremizing
+depends on information overlap and the pool used. Use a larger factor only when
+comparable held-out forecasts support it and the inputs bring distinct
+information. Separate prompts can reduce anchoring between responders. Check
+whether they still rely on the same evidence, models or assumptions.
 
 Tool: `scripts/aggregate.py 0.6 0.7 0.55 0.8 [--extremize 2.0] [--p .. --w ..]`
 
 ### Track-record weights
-When forecasters have enough scored history, weight them by smoothed historical Brier:
+When forecasters have comparable scored histories, the tool can weight them by smoothed historical Brier. Check question mix, horizon and forecast timing before using these weights:
 
     python3 scripts/aggregate.py \
       --p 0.60 --forecaster alice \
@@ -63,12 +60,17 @@ still-valid older rationale just because it is older.
 
 ## 2. Bayesian updating (the inside-view step)
 
-Work in odds so updates multiply and are order-independent:
+With earlier evidence `E_<i` in the conditioning set for each update:
 
     posterior_odds = prior_odds · LR₁ · LR₂ · …
-    LRᵢ = P(evidenceᵢ | YES) / P(evidenceᵢ | NO)
+    LRᵢ = P(Eᵢ | YES, E_<i) / P(Eᵢ | NO, E_<i)
 
-LR > 1 supports YES, LR < 1 supports NO, LR = 1 is uninformative. Small steps, often.
+Use unconditional ratios for several signals only when the signals are
+conditionally independent under both YES and NO. Multiple reports of the same
+event usually warrant a single update. An LR above one raises the odds of YES,
+below one lowers them, and one leaves them unchanged. If plausible ratios vary
+widely, run sensitivity checks and report the assumptions.
+
 Tool: `scripts/bayes.py --prior 0.3 --lr 3.0 --lr 0.7` (or `--pe-h/--pe-nh`).
 
 ## 3. Scoring yourself — the Brier score
@@ -80,21 +82,25 @@ Tool: `scripts/bayes.py --prior 0.3 --lr 3.0 --lr 0.7` (or `--pe-h/--pe-nh`).
   that puts the "coin flip" at 0.50 — this project uses the (p−o)² convention, coin flip 0.25.)
 
 ### Murphy decomposition (with K probability bins)
-    Brier = Reliability − Resolution + Uncertainty
+    Binned Brier = Reliability − Resolution + Uncertainty
 
     Reliability = (1/N) Σ_k n_k (p̄_k − ō_k)²     ← calibration error (want LOW)
     Resolution  = (1/N) Σ_k n_k (ō_k − ō)²        ← discrimination (want HIGH)
     Uncertainty = ō (1 − ō)                        ← difficulty of the event mix (fixed)
 
 where within bin k there are n_k forecasts with mean forecast p̄_k and observed frequency ō_k,
-and ō is the overall base rate.
+and ō is the overall observed frequency in the scored sample.
 
 - **Reliability / calibration**: do your 70% forecasts come true ~70% of the time?
 - **Resolution / discrimination**: do you dare to move away from the base rate, correctly?
 - You improve by lowering reliability error and raising resolution. Uncertainty you can't change.
 
-Tool: `scripts/brier.py` prints the score, the decomposition, and a
-calibration table flagging over/under-confident bins.
+The three terms reproduce the score obtained after replacing each forecast with
+its bin mean. They also reproduce the raw score when each occupied bin contains a
+single issued probability. `scripts/brier.py` prints the raw Brier score and the
+binned decomposition separately. The table flags large differences between
+mean YES probability and observed YES frequency. Read those differences with the
+bin counts. Use `--forecaster ID` to inspect one forecaster's record.
 
 ### Opt-in time-weighted (trajectory) Brier
 
@@ -115,6 +121,10 @@ usable timestamp, or has zero total duration, it degrades to that forecast's sta
 probability Brier. This is additive and opt-in: default Brier output, including the `(p−o)²`
 convention and its 0.25 coin-flip score, remains unchanged.
 
+The ledger does not enforce a forecast lock. Stop revisions once forecasting closes or the
+outcome becomes known, whichever is earlier. The tool uses the recorded resolution timestamp
+as the final time-weighted boundary, which can differ from a tournament's scoring cutoff.
+
 ### Ordered-bin distributions: Ranked Probability Score (RPS)
 
 For a numeric or range question discretized into ordered bins, log a coherent distribution:
@@ -132,8 +142,9 @@ The stored, un-normalized score is:
 Lower is better; zero is a point mass on the realized bin. RPS is strictly proper for ordered
 categorical outcomes (Epstein 1969; Murphy 1969/1970) and is the discrete analog of CRPS. It
 credits near misses, which is appropriate for a numeric scale. With two bins `[NO, YES]`, it
-reduces exactly to this project's `(p−o)²` Brier convention. Log score and multi-category Brier
-treat every wrong category equally, so they are reserved for a future unordered-multinomial path.
+reduces exactly to this project's `(p−o)²` Brier convention. Compare raw RPS on the
+same question and bin scheme. RPS here sums across `K−1` thresholds, so different
+bin schemes can change the score scale.
 
 ### Brier Skill Score (baseline comparison)
 Raw Brier is hard to interpret without a baseline. Compare against a constant prior, base rate,
@@ -144,12 +155,10 @@ crowd probability, or local median:
 
     BSS = 1 - (Brier / baseline_Brier)
 
-Positive BSS means you beat the baseline; negative means the baseline was better. The tool also
-prints skill against the observed base-rate baseline when there are at least two resolved
-forecasts and outcome uncertainty is non-zero.
+Positive BSS means the forecast beat the baseline. Negative BSS means the
+baseline did better. A perfect baseline makes the ratio undefined. The field
+comparison uses only rows with the baseline field for both scores. Use baselines
+available at comparable forecast times. The automatic comparison with observed
+sample frequency is retrospective because it uses the eventual outcomes.
 
-## Sources
-- Geometric mean of odds / external Bayesianity — EA Forum, "When pooling forecasts, use the
-  geometric mean of odds"; Satopää et al. on aggregation.
-- Extremizing — Baron, Mellers, Tetlock et al.; "Principled extremizing of aggregated forecasts."
-- Brier score & decomposition — Brier (1950); Murphy (1973) decomposition.
+Sources: [Murphy (1973)](https://doi.org/10.1175/1520-0450%281973%29012%3C0595%3AANVPOT%3E2.0.CO%3B2), [Stephenson et al. (2008)](https://doi.org/10.1175/2007WAF2006116.1), [Murphy (1974)](https://doi.org/10.1175/1520-0493%281974%29102%3C0048%3AASSSFP%3E2.0.CO%3B2). See the [method audit](method-evidence.md) for forecast aggregation and the tournament studies.

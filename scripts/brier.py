@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Brier scoring + calibration/resolution decomposition — how you get better over time.
 
-Perpetual beta: superforecasters improve because they SCORE themselves and study the
-gap.  The Brier score is the mean squared error of probabilistic forecasts:
+The binary Brier score is the mean squared error of probabilistic forecasts:
 
     Brier = mean( (p - outcome)^2 )      lower is better; 0 = perfect, 0.25 = coin-flip guess
 
-Murphy's decomposition (with binning) splits it into three interpretable parts:
+The calibration table groups probabilities into bins. Murphy's three-component
+decomposition is exact for the Brier score of the bin-mean forecasts:
 
-    Brier = Reliability  -  Resolution  +  Uncertainty
+    Binned Brier = Reliability  -  Resolution  +  Uncertainty
             (calibration)   (discrimination)  (base rate difficulty)
 
   * Reliability  (want LOW):  do your 70%s happen 70% of the time?
@@ -57,6 +57,7 @@ def brier(pairs: list[tuple[float, int]]) -> float:
 
 
 def decompose(pairs: list[tuple[float, int]], nbins: int = 10):
+    """Decompose the score after replacing each probability with its bin mean."""
     if nbins <= 0:
         raise ValueError("bins must be > 0")
     n = len(pairs)
@@ -66,6 +67,11 @@ def decompose(pairs: list[tuple[float, int]], nbins: int = 10):
     bins: dict[int, list[tuple[float, int]]] = {}
     for p, o in pairs:
         b = min(nbins - 1, int(p * nbins))
+        # Multiplication can round across an edge. Compare with the table boundaries.
+        if p < b / nbins:
+            b -= 1
+        elif b + 1 < nbins and p >= (b + 1) / nbins:
+            b += 1
         bins.setdefault(b, []).append((p, o))
     reliability = 0.0
     resolution = 0.0
@@ -98,7 +104,10 @@ def load_rows(args) -> list[dict]:
         except ValueError as exc:
             raise ValueError(f"invalid --pairs token {tok!r}: {exc}") from exc
     if args.log:
+        forecaster = getattr(args, "forecaster", None)
         for rec in fold_forecast_log(args.log):
+            if forecaster is not None and rec.get("forecaster") != forecaster:
+                continue
             if (rec.get("status") != "resolved" or rec.get("outcome") is None
                     or rec.get("prob") is None):
                 continue  # unresolved
@@ -109,13 +118,20 @@ def load_rows(args) -> list[dict]:
     return rows
 
 
-def load_distribution_rows(log_path: str | None) -> list[dict]:
+def load_distribution_rows(log_path: str | None, forecaster: str | None = None) -> list[dict]:
     """Return resolved ordered-bin snapshots, separate from binary Brier rows."""
     if not log_path:
         return []
     return [rec for rec in fold_forecast_log(log_path)
             if rec.get("status") == "resolved"
+            and (forecaster is None or rec.get("forecaster") == forecaster)
             and rec.get("dist") is not None and rec.get("rps") is not None]
+
+
+def matched_baseline_rows(rows: list[dict], args) -> list[dict]:
+    if args.baseline_field:
+        return [row for row in rows if row.get(args.baseline_field) is not None]
+    return rows
 
 
 def baseline_pairs(rows: list[dict], args) -> tuple[str, list[tuple[float, int]]]:
@@ -123,12 +139,8 @@ def baseline_pairs(rows: list[dict], args) -> tuple[str, list[tuple[float, int]]
         p = validate_probability(args.baseline_prob, "baseline_prob")
         return f"constant {p:.3f}", [(p, int(r["outcome"])) for r in rows]
     if args.baseline_field:
-        pairs = []
-        for r in rows:
-            if r.get(args.baseline_field) is None:
-                continue
-            pairs.append((validate_probability(float(r[args.baseline_field]), args.baseline_field),
-                          int(r["outcome"])))
+        pairs = [(validate_probability(float(r[args.baseline_field]), args.baseline_field),
+                  int(r["outcome"])) for r in matched_baseline_rows(rows, args)]
         return args.baseline_field, pairs
     return "", []
 
@@ -146,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="with --log, add duration-weighted trajectory Brier: each probability is "
                          "held until its next update (or resolution); unusable trajectories use "
                          "the standard latest-probability Brier")
+    ap.add_argument("--forecaster", help="score only ledger entries with this forecaster ID")
     ap.add_argument("--bins", type=int, default=10, help="calibration bins (default 10)")
     ap.add_argument("--baseline-prob", type=float,
                     help="constant baseline probability for Brier Skill Score")
@@ -166,13 +179,19 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("use only one of --baseline-prob or --baseline-field")
         if args.time_weighted and (not args.log or args.prob is not None or args.pairs):
             raise ValueError("--time-weighted requires --log and cannot be combined with --prob or --pairs")
+        if args.forecaster is not None and (args.prob is not None or args.pairs):
+            raise ValueError("--forecaster cannot be combined with --prob or --pairs")
         rows = load_rows(args)
-        distribution_rows = load_distribution_rows(args.log)
+        distribution_rows = load_distribution_rows(args.log, args.forecaster)
+        matched_rows = matched_baseline_rows(rows, args)
+        label, ref_pairs = baseline_pairs(matched_rows, args)
     except ValueError as exc:
         ap.error(str(exc))
 
     pairs = [(float(r["prob"]), int(r["outcome"])) for r in rows]
     if not pairs and not distribution_rows:
+        if args.forecaster is not None:
+            ap.error(f"no resolved forecasts for forecaster {args.forecaster!r}")
         if defaulted_log:
             ap.error(f"no resolved forecasts in {args.log} — resolve one with "
                      "'forecastlog.py resolve', or score inline with --prob/--pairs")
@@ -186,34 +205,38 @@ def main(argv: list[str] | None = None) -> int:
             twb = sum(time_weighted_brier_score(row) for row in rows) / len(rows)
             print(f"Time-weighted Brier: {twb:.4f}   (duration-weighted trajectory; lower is better)")
 
-    label, ref_pairs = baseline_pairs(rows, args)
     if ref_pairs:
         ref_bs = brier(ref_pairs)
-        bss = None if ref_bs == 0 else 1 - (bs / ref_bs)
+        matched_bs = brier([(float(r["prob"]), int(r["outcome"])) for r in matched_rows])
+        bss = None if ref_bs == 0 else 1 - (matched_bs / ref_bs)
         print(f"baseline          : {label}")
         print(f"baseline Brier    : {ref_bs:.4f}")
         print(f"Brier Skill Score : {'n/a' if bss is None else f'{bss:.4f}'}")
         if len(ref_pairs) != len(rows):
-            print(f"baseline note     : used {len(ref_pairs)} rows with field {args.baseline_field!r}")
+            print(f"baseline note     : compared {len(ref_pairs)} of {len(rows)} rows "
+                  f"with field {args.baseline_field!r}")
+    elif pairs and args.baseline_field:
+        print(f"baseline note     : no rows with field {args.baseline_field!r}")
 
     if len(pairs) >= 2:
         try:
             rel, res, unc, obar, table = decompose(pairs, args.bins)
         except ValueError as exc:
             ap.error(str(exc))
-        print(f"base rate (ō)    : {obar:.4f}")
+        print(f"observed frequency (ō) : {obar:.4f}")
         print(f"  reliability    : {rel:.4f}  (calibration error — lower better)")
         print(f"  resolution     : {res:.4f}  (discrimination — higher better)")
         print(f"  uncertainty    : {unc:.4f}  (difficulty — fixed by outcomes)")
-        print(f"  check rel-res+unc = {rel - res + unc:.4f}")
+        print(f"  Binned Brier (rel-res+unc) : {rel - res + unc:.4f}")
         if unc > 0:
-            print(f"  BSS vs base rate: {1 - (bs / unc):.4f}")
+            print(f"  BSS vs observed frequency (retrospective): {1 - (bs / unc):.4f}")
         print("\ncalibration table:")
         print("  bin           n   mean_p  observed")
         for lo, hi, nk, pbar, okbar in table:
-            flag = "  <-- overconfident" if pbar - okbar > 0.15 else (
-                   "  <-- underconfident" if okbar - pbar > 0.15 else "")
-            print(f"  {lo:.1f}-{hi:.1f}  {nk:4d}   {pbar:5.2f}    {okbar:5.2f}{flag}")
+            flag = "  <-- YES overpredicted" if pbar - okbar > 0.15 else (
+                   "  <-- YES underpredicted" if okbar - pbar > 0.15 else "")
+            close = "]" if hi == 1.0 else ")"
+            print(f"  [{lo:.6g}, {hi:.6g}{close}  {nk:4d}   {pbar:5.2f}    {okbar:5.2f}{flag}")
     if distribution_rows:
         mean_rps = sum(float(row["rps"]) for row in distribution_rows) / len(distribution_rows)
         print(f"ordered distributions scored : {len(distribution_rows)}")

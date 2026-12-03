@@ -9,8 +9,8 @@
 #
 # One script, installed under two hook names, because git hands the commit
 # message to commit-msg but never to pre-commit:
-#   pre-commit  (no argv)   -> arm (a), staged paths
-#   commit-msg  ($1 = file) -> arm (b), commit message text
+#   pre-commit  (no argv)   -> Git index paths
+#   commit-msg  ($1 = file) -> commit message text
 #
 # Install with `tools/install-hooks.sh` — git does not clone .git/hooks, so a
 # fresh checkout has no protection until that runs.
@@ -22,54 +22,19 @@ set -u
 # Compose with the optional local gate while keeping this guard portable.
 # Never replace a locally installed safety check merely to match this source.
 if [ "$#" -eq 0 ]; then
-	LOCAL_GATE="$(git rev-parse --show-toplevel)/.nightshift/hooks/pre-commit"
+	ROOT="$(git rev-parse --show-toplevel)" || exit 1
+	LOCAL_GATE="$ROOT/.nightshift/hooks/pre-commit"
 	if [ -x "$LOCAL_GATE" ]; then
 		"$LOCAL_GATE" || exit $?
 	fi
 fi
 
-TMPSTAGED=$(mktemp "${TMPDIR:-/tmp}/sfguard-staged.XXXXXX") || exit 1
-TMPHITS=$(mktemp "${TMPDIR:-/tmp}/sfguard-hits.XXXXXX") || exit 1
-trap 'rm -f "$TMPSTAGED" "$TMPHITS"' EXIT
-
-# --- arm (a): staged paths -------------------------------------------------
-# Reads from a file, not a pipe, so the loop stays in this shell.
-#
-# The rule is by shape, not by name: every hidden directory is local tooling,
-# with `.github/` and the managed `.nightshift/` Kit as published exceptions.
-# Root dotfiles such as `.gitignore` have no slash and are unaffected.
-check_staged_paths() {
-	git diff --cached --name-only --diff-filter=ACMR >"$TMPSTAGED"
-	: >"$TMPHITS"
-
-	while IFS= read -r path; do
-		[ -z "$path" ] && continue
-		case "$path" in
-		.github/* | */.github/*) hit=0 ;;
-		.nightshift/* | */.nightshift/*) hit=0 ;;
-		.*/* | */.*/*) hit=1 ;;
-		_System/* | */_System/*) hit=1 ;;
-		data/* | */data/*) hit=1 ;;
-		TODO.md | */TODO.md) hit=1 ;;
-		*) hit=0 ;;
-		esac
-		if [ "$hit" -eq 1 ]; then
-			echo "  staged private path: $path" >>"$TMPHITS"
-		fi
-	done <"$TMPSTAGED"
-
-	if [ -s "$TMPHITS" ]; then
-		echo "BLOCKED: private tooling paths are staged for commit:" >&2
-		cat "$TMPHITS" >&2
-		return 1
-	fi
-	return 0
-}
-
-# --- arm (b): commit message ----------------------------------------------
 check_commit_message() {
 	msgfile="$1"
 	[ -f "$msgfile" ] || return 0
+
+	TMPHITS=$(mktemp "${TMPDIR:-/tmp}/sfguard-hits.XXXXXX") || return 1
+	trap 'rm -f "$TMPHITS"' EXIT
 
 	# Fixed strings, not regex: BSD grep on macOS has no -P.
 	# git's own '#' comment lines are stripped before scanning.
@@ -89,7 +54,8 @@ FAILED=0
 if [ "$#" -ge 1 ]; then
 	check_commit_message "$1" || FAILED=1
 else
-	check_staged_paths || FAILED=1
+	HOOKDIR="$(dirname "$0")" || exit 1
+	python3 "$HOOKDIR/superforecasting-check-tracked-paths.py" || FAILED=1
 fi
 
 if [ "$FAILED" -ne 0 ]; then

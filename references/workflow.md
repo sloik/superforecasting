@@ -1,64 +1,48 @@
-# Per-Question Workflow Checklist
+# Per-question checklist
 
-Paste this into the conversation and work top to bottom. Tick each box.
-
-> **Copilot mode (default for the user's own tournament entries):** the agent supplies
-> facts, stats, base-rate candidates, and both-sides theses; the USER picks the reference
-> class, sizes the adjustments, and commits the final number before the agent reveals its
-> own. Log with `--forecaster <user>`. See SKILL.md § Copilot mode.
-
-## 0. Frame
-- [ ] Question restated with an **unambiguous resolution criterion** and **resolution date**.
-- [ ] Who/what officially decides YES vs NO is identified.
-- [ ] Units / thresholds fixed (e.g. ">5.0% CPI YoY", not "high inflation").
+Use the [playbook](../SKILL.md) to choose operator, copilot or coach mode. Use the [glossary](glossary.md) for question and scoring terms.
 
 ## 1. Triage
-- [ ] Difficulty judged: clocklike / **Goldilocks** / cloudlike.
-- [ ] Effort level chosen to match. (Cloudlike → say so, give the base rate, stop.)
 
-## 2. Decompose (Fermi)
-- [ ] Broken into sub-questions.
-- [ ] Knowable vs speculative parts separated.
-- [ ] Range-valued parts → drafted a `montecarlo.py` spec.
+- [ ] Define the observable outcomes, observation cutoff, forecast lock, resolution source and expected resolution date.
+- [ ] Specify units, thresholds and inclusive boundaries. Define what voids the question or delays resolution.
+- [ ] Match effort to tractability and stakes. For a decision, identify the estimate that could change the choice.
 
-## 3. Outside view (anchor)
-- [ ] Reference class defined (mechanism-based, not just topic-based).
-- [ ] Counts sourced from web/data and **verified against ≥2 sources**.
-- [ ] `baserate.py --hits k --total n` run → anchor + interval written down.
-- [ ] Alternative reference class considered if one is defensible.
+## 2. Decompose
 
-## 4. Inside view (adjust)
-- [ ] Case-specific factors listed.
-- [ ] **Clashing forces**: for each "why YES", a "why NO".
-- [ ] Adjustments encoded as likelihood ratios → `bayes.py` update run.
-- [ ] Adjustment magnitude sanity-checked (most should be modest).
+- [ ] Separate measurable drivers from assumptions. Include a residual scenario if needed for exhaustive coverage.
+- [ ] Check dependencies. Use conditional estimates for sequential paths. If simulating, model shared drivers explicitly or compare scenarios.
 
-## 5. Weigh perspectives (ensemble)
-- [ ] ≥2 independent framings argued, or question packet sent to ≥2 agents/people.
-- [ ] Forecasts pooled with `aggregate.py`.
-- [ ] Wide disagreement (>0.4 spread) investigated, not averaged away.
+## 3. Outside view
+
+- [ ] Record the inclusion rule, comparable observation window, source and eligible counts before adjusting for the target case.
+- [ ] Compute a measured base rate with `baserate.py`. Explain the prior chosen and any difference between it and the raw frequency.
+- [ ] Check comparable classes, missing outcomes and sample limitations. Where comparable counts are unavailable, label any proxy or judgmental prior and test sensitivity.
+
+## 4. Inside view
+
+- [ ] Verify material facts with primary evidence. Cross-check important, contested or ambiguous inputs when independent evidence exists.
+- [ ] Weigh the strongest causal argument in each direction and check what the prior already reflects.
+- [ ] Run `bayes.py` for supported likelihood ratios. Group duplicate signals or condition on earlier signals. Label judgmental revisions and test their sensitivity.
+
+## 5. Weigh perspectives
+
+- [ ] Check an alternative explanation or collect forecasts separately against the same resolution criteria and information date.
+- [ ] Investigate disagreement and shared evidence. Record how the estimates were pooled if an ensemble was used.
 
 ## 6. Quantify
-- [ ] Single fine-grained probability (or distribution) committed.
-- [ ] Number reconciled with the Bayes / Monte-Carlo / pool outputs.
-- [ ] No false precision; no unsupported "vibes" number.
-- [ ] Rationale-quality pass complete: positive markers present, no severe red flags unresolved.
-- [ ] **"Why right / why wrong" bullets written** — the case for the number (fact-tied) and
-      the concrete assumptions that could fail (with direction). No bare probabilities.
 
-## 7. Update plan
-- [ ] Signals that would raise the forecast listed (with rough LRs).
-- [ ] Signals that would lower it listed.
-- [ ] Review cadence set (when to revisit before resolution).
-- [ ] When a trigger fires: `forecastlog.py update --id N --prob X --note "<trigger>"` to log
-      the revision (append-only; preserves `prob_history`, scores on the latest prob).
+- [ ] Check precision and coherence. Probabilities for exhaustive outcomes sum to one. Nested threshold probabilities follow the threshold ordering.
+- [ ] Run the [rationale checklist](rationale-quality.md). Write **Why right** and **Why wrong** bullets with concrete evidence and failure modes.
+- [ ] Attribute the estimate to its actual forecaster. In copilot mode, let the user commit before revealing the agent's estimate.
 
-## 8. Record & score
-- [ ] `forecastlog.py add` with probability + rationale + resolve-by date.
-- [ ] Calendar reminder / note to resolve on the date.
-- [ ] On resolution: `forecastlog.py resolve` + `brier.py` with baseline/crowd comparison + one lesson captured.
+## 7. Plan updates
 
----
+- [ ] Record signals in each direction, their plausible impact and a review date or cadence.
+- [ ] Append binary revisions with `forecastlog.py update --id N --prob X --note "<evidence>"` before the forecast lock and before the outcome becomes known.
 
-### One-line mental model
-> **Triage → Fermi-ize → base rate → adjust → many eyes → number → update-triggers → log & score.**
+## 8. Record and score
+
+- [ ] Log each committed, supported forecast with original criteria and `--resolve-by`. Include the cutoff and resolution source in the rationale or question.
+- [ ] Resolve using the original criteria. Supersede void forecasts and record the reason.
+- [ ] Score resolved forecasts with `brier.py`. Compare matched questions at comparable forecast times and inspect calibration across a meaningful sample. Record one lesson from the outcome and the forecast process.

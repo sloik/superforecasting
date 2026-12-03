@@ -1,69 +1,53 @@
-# Forecast Record — <question title>
+# Forecast record — <question title>
 
-**Date made:** <YYYY-MM-DD>  **Resolves:** <YYYY-MM-DD>  **Tags:** <...>
-
-## Question & resolution criteria
-<exact wording; what counts as YES; who judges>
+Use the [glossary](../references/glossary.md) for question and scoring terms.
 
 ## 1. Triage
-Difficulty: clocklike / **Goldilocks** / cloudlike — <why>
 
-## 2. Decomposition (Fermi)
-- Sub-question A: <knowable? estimate/source>
-- Sub-question B: <...>
+- Exact question and YES/NO rules or ordered outcome bins
+- Observation cutoff, forecast lock and time zone
+- Resolution source and expected resolution date
+- Rules for delayed, missing or ambiguous evidence
 
-## 3. Outside view (anchor)
-- Reference class: <...>
-- Counts: <k> of <n>  →  base rate `baserate.py`: <p, interval>
-- Sources (verified ≥2): <links>
+## 2. Decompose
 
-## 4. Inside view (adjustments)
-| Factor | Direction | LR | Source / reasoning |
-|--------|-----------|----|--------------------|
-|        | up/down   |    |                    |
+- Drivers, conditional branches and dependencies
+- Observable quantities and assumptions
 
-Bayes result (`bayes.py`): prior <..> → posterior <..>
+## 3. Outside view
 
-## 5. Perspectives / ensemble
-- Framing 1: <p>
-- Framing 2 / other agents: <p, p, ...>
-- Pooled (`aggregate.py`): <p>   spread: <..>
+- Reference class, inclusion rule, observation window and sources
+- YES and eligible counts, base rate and sampling interval, if available
+- Chosen prior or labeled proxy and sensitivity to other defensible choices
 
-## 6. Final probability
-**<0.NN>**  (range Qs: p5 <..> / p50 <..> / p95 <..>)
+## 4. Inside view
 
-### Range/distribution variant
-For an ordered numeric/range question, declare bins and probabilities instead of one scalar:
+| Evidence and source | Direction | Conditional LR or judgment | Dependence and limitations |
+| --- | --- | --- | --- |
+| | | | |
 
-| Ordered bin | Probability |
-|-------------|-------------|
-| <lower range> | <0.NN> |
-| <middle range> | <0.NN> |
-| <upper range> | <0.NN> |
+## 5. Weigh perspectives
 
-Bins must be distinct, ordered, and sum to 1. Resolve to one declared bin; the ledger records
-Ranked Probability Score (RPS), which gives partial credit to nearby bins.
+- Alternative explanation or independently elicited estimates
+- Shared evidence, disagreement, pooling method and assumptions
 
-## 6.4 Why right / why wrong (mandatory with every number)
-- Why I think this is right: <bullets, each tied to a verified fact or computed anchor>
-- Why I might be wrong: <bullets, each a concrete failable assumption + direction it moves the forecast>
+## 6. Quantify
 
-## 6.5 Rationale quality
-- Positive markers present: <statistical reasoning / sourcing / clashing forces / update logic / timing / ...>
-- Red flags checked: <gut-based / extreme confidence / confirmation bias / simplification / mismatch / ...>
-- Rationale/probability alignment: <why the prose supports the final number>
+- Forecaster ID and forecast timestamp
+- Final YES probability or a vector aligned with the declared ordered outcome bins
+- **Why right** — evidence supporting the estimate
+- **Why wrong** — concrete assumptions that could fail and in which direction
+- Sensitivity and rationale-quality check
 
-## 7. Update triggers
-- Would raise if: <signal> (~LR <..>)
-- Would lower if: <signal> (~LR <..>)
-- Revisit on: <date/event>
+## 7. Plan updates
 
-## 8. Resolution (fill in later)
-- Outcome: <0/1>  on <date>
-- Brier: <(p-o)^2>
-- Lesson (perpetual beta): <what I'd do differently>
+- Evidence that would raise or lower the probability and by roughly how much
+- Review date or cadence
 
----
-Logged: `python3 scripts/forecastlog.py add --question "..." --prob 0.NN --resolve-by YYYY-MM-DD --rationale "..." --tags ... --baseline-prob 0.NN`
+## 8. Record and score
 
-Distribution logged: `python3 scripts/forecastlog.py add --question "..." --bins "low,mid,high" --dist "0.2,0.5,0.3" --resolve-by YYYY-MM-DD --rationale "..." --tags ...`; resolve with `python3 scripts/forecastlog.py resolve --id N --outcome-bin mid`
+Record the expected resolution date with `--resolve-by`. Include the observation cutoff, resolution source, criteria and supporting evidence in the question or rationale.
+
+- Binary entry uses `forecastlog.py add --question "..." --prob P --forecaster ID --resolve-by YYYY-MM-DD`, then `resolve --id N --outcome O` with outcome 0 or 1.
+- Ordered distribution entry uses `forecastlog.py add --question "..." --bins "low,mid,high" --dist "0.2,0.5,0.3" --forecaster ID --resolve-by YYYY-MM-DD`, then `resolve --id N --outcome-bin mid` if the observed value is in `mid`.
+- Fill in the verified outcome and source, date resolved, score, and one lesson. If void, record the reason and supersede the forecast.

@@ -33,9 +33,9 @@ REFERENCE-CLASS CHECKLIST (build the outside view first)
        - similar mechanism, not just similar surface topic
        - large enough to count, narrow enough to be relevant
   3. Count: how many of those cases resolved YES?  k out of n.
-  4. That frequency k/n is your ANCHOR probability. Write it down BEFORE inside view.
-  5. Only then adjust for case-specifics (inside view) — and adjust modestly.
-  6. If several reference classes are defensible, compute each and reconcile the range.
+  4. Record the observed rate k/n and choose a prior before case-specific adjustment.
+  5. Check whether follow-up, case selection or dependence limit comparability.
+  6. Compare other defensible classes. Label a judgmental prior when counts are missing.
 """
 
 
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     lo, hi = wilson(k, n)
     print(f"reference class    : {k} YES out of {n}")
     print(f"raw frequency      : {k/n:.4f}")
-    print(f"Laplace (default)  : {(k+1)/(n+2):.4f}   <- recommended anchor for small n")
+    print(f"Laplace            : {(k+1)/(n+2):.4f}")
     print(f"Jeffreys           : {(k+0.5)/(n+1):.4f}")
     print(f"Wilson 95% CI      : [{lo:.4f}, {hi:.4f}]")
     if n < 10:

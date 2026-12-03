@@ -1,0 +1,17 @@
+# Evidence behind the playbook
+
+The eight-step pipeline, checklist and scripts are toolkit choices. Tetlock and Gardner's *Superforecasting* (2015) describes practices from the Good Judgment Project. The studies below evaluate particular interventions and scoring methods. Their settings and assumptions matter when applying them elsewhere.
+
+| Practice | Evidence and application |
+| --- | --- |
+| Start from comparable cases, reason probabilistically, and seek counterevidence | Probability training in the Good Judgment Project included reference classes and averaging estimates. Later experiments evaluated training and practice in geopolitical forecasting. Treat the observed gains as evidence for those interventions in that setting. A measured base rate requires eligible cases and comparable follow-up. [Mellers et al. (2014)](https://doi.org/10.1177/0956797614524255), [Chang et al. (2016)](https://doi.org/10.1017/S1930297500004599) |
+| Track performance and update on evidence | Good Judgment researchers studied multiple characteristics of high performers, including reasoning, effort and revising forecasts. They also measured the impact of training and collaboration on calibration and accuracy across years. Use prior forecasts and outcomes to measure performance across questions. [Mellers et al. (2015)](https://doi.org/10.1177/1745691615577794), [Moore et al. (2017)](https://doi.org/10.1287/mnsc.2016.2525) |
+| Pool several perspectives | Tournament research found benefits from teamwork. Aggregation research finds that the value of extremizing depends on information overlap and the pool used. Collect initial estimates separately, identify shared signals, and use out-of-sample results when selecting any extremizing factor. [Mellers et al. (2014)](https://doi.org/10.1177/0956797614524255), [Baron et al. (2014)](https://doi.org/10.1287/deca.2014.0293), [Satopää et al.](https://arxiv.org/abs/1406.2148) |
+| Use proper scores and compare comparable forecasts | The toolkit uses binary Brier and ranked probability scores. The raw Brier score and the three-component score based on probability-bin means can differ when a bin contains different forecasts. Use original probabilities for accuracy and grouped frequencies to inspect calibration. [Brier (1950)](https://doi.org/10.1175/1520-0493%281950%29078%3C0001%3AVOFEIT%3E2.0.CO%3B2), [Stephenson et al. (2008)](https://doi.org/10.1175/2007WAF2006116.1) |
+
+## Applying the evidence
+
+- **Evidence quality.** Prefer primary records, independently check important contested facts when possible, and indicate where the same source is repeated. The number of sources needed depends on the claim and available records.
+- **Dependence.** Multiply conditional likelihood ratios after accounting for earlier evidence. For independently sampled inputs in a simulation, model common drivers or compare scenarios where the independence assumption is weak.
+- **Feedback.** Compare against a baseline fixed using information available at the same forecast time. Review scores alongside sample size, question mix, horizon and the update rules. Collect comparable resolved cases before drawing conclusions about calibration.
+- **Method limits.** A verified calculator can establish that a conclusion follows from its inputs. Forecast accuracy depends on the question, evidence, assumptions and subsequent outcomes. Use the [rationale checklist](rationale-quality.md) to make those assumptions inspectable.

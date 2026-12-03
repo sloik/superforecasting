@@ -5,20 +5,22 @@ This is the engine for the ENSEMBLE workflow: run the same question through
 several agents (Claude, Codex, Aider, humans...), collect each one's
 probability, then pool them here.
 
-Default method is the GEOMETRIC MEAN OF ODDS, which the forecasting literature
-recommends as the best simple pool (it satisfies "external Bayesianity" — pooling
-then updating equals updating then pooling):
+The default is the GEOMETRIC MEAN OF ODDS. For the mathematical pool with fixed
+normalized weights, a common likelihood-ratio update commutes with pooling:
 
     odds_i   = p_i / (1 - p_i)
     pooled   = geomean(odds_i)  = (prod odds_i) ** (1/n)     # or weighted
     p_pooled = pooled / (1 + pooled)
 
+The tool clips inputs to [1e-6, 1 - 1e-6]. The identity applies when neither order
+of operations activates clipping.
+
 Optional EXTREMIZING sharpens the pool by scaling the pooled log-odds:
 
     logit(p_ext) = a * logit(p_pooled),   a >= 1
 
-Extremizing helps when forecasters are diverse and each sees independent signal;
-it hurts when they are correlated or few.  Keep a in ~[1.0, 2.5]; default 1.0 (off).
+The benefit depends on information overlap and the pool used. Keep the default
+of 1.0 (off) unless comparable held-out results support an expansion.
 
 Examples
 --------
@@ -56,11 +58,8 @@ def inv_logit(x: float) -> float:
 def geomean_of_odds(ps: list[float], weights: list[float] | None = None) -> float:
     """Pool probabilities by the weighted geometric mean of their odds.
 
-    Endpoint contract: probabilities must be in the closed interval [0, 1] — the
-    same interval `validate_probability` accepts everywhere else in the toolkit —
-    and 0.0 / 1.0 are clipped to `_clip`'s epsilon so their odds stay finite. The
-    returned probability is therefore always strictly between 0 and 1, and no
-    input raises `ZeroDivisionError`.
+    Probabilities must be in [0, 1]. Values outside [1e-6, 1 - 1e-6] are clipped
+    before the log-odds calculation.
     """
     if weights is None:
         weights = [1.0] * len(ps)
@@ -250,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"time decay         : half_life_days={args.half_life_days:g}")
     print(f"simple mean        : {sum(ps)/len(ps):.4f}")
     print(f"median             : {median(ps):.4f}")
-    print(f"geo-mean of odds   : {pooled:.4f}   <- recommended pool")
+    print(f"geo-mean of odds   : {pooled:.4f}   <- toolkit default")
     if args.extremize != 1.0:
         print(f"extremized (a={args.extremize:g})  : {result:.4f}")
     spread = max(ps) - min(ps)

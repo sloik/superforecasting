@@ -42,6 +42,10 @@ class GeoMeanOfOddsTests(unittest.TestCase):
     def test_identical_forecasts_pool_to_themselves(self) -> None:
         self.assertAlmostEqual(aggregate.geomean_of_odds([0.7, 0.7, 0.7]), 0.7, places=9)
 
+    def test_interior_probabilities_near_an_endpoint_are_also_clipped(self) -> None:
+        self.assertAlmostEqual(aggregate.geomean_of_odds([1e-7, 1e-7]), 1e-6, places=12)
+        self.assertAlmostEqual(aggregate.geomean_of_odds([1 - 1e-7, 1 - 1e-7]), 1 - 1e-6, places=12)
+
     def test_pooled_value_lies_within_the_input_range(self) -> None:
         probs = [0.2, 0.45, 0.9]
         pooled = aggregate.geomean_of_odds(probs)
